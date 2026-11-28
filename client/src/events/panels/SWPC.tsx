@@ -31,9 +31,9 @@ function Menu() {
 	});
 
 	const onFileChange = (ab: ArrayBuffer) => {
-		const wb = read(ab, { dateNF: 'yyyy-mm-dd' });
+		const wb = read(ab, { cellText: false, cellDates: true });
 		const ws = wb.Sheets[wb.SheetNames[0]];
-		const json = utils.sheet_to_json(ws, { rawNumbers: false }) as XLSRow[];
+		const json = utils.sheet_to_json(ws, { raw: false, dateNF: 'yyyy-mm-dd' }) as XLSRow[];
 		const result = json.map((row) => [row.Date, row.__EMPTY_26 ?? null, row.__EMPTY_27 ?? null]);
 
 		// deduplicate
