@@ -1,0 +1,121 @@
+
+from hvpy import DataSource, queueMovie, getMovieStatus, downloadMovie, save_file
+from datetime import datetime, timedelta
+from enum import StrEnum
+from pathlib import Path
+import time, subprocess, os, json
+import requests
+
+from data.sun.timestamp_ocr import parse_timestamps
+from database import log
+
+SOURCE = StrEnum('SOURCE', ['AIA_193', 'SUVI_195', 'EIT_195', 'LASCO_C2'])
+STATUS = StrEnum('STATUS', ['INIT', 'WAITING', 'BUILDING', 'DOWNLOADING', 'PROCESSING', 'TRANSCODING'])
+MOVIE_WAIT_TIMEOUT = 15 * 60
+
+MOVIES_DIR = os.environ.get('SUN_MOVIES_PATH', 'tmp/SUN')
+movies_queue = {}
+
+def get_queue():
+	return movies_queue
+
+def filename(date: datetime, source: SOURCE, ext='mp4'):
+	return Path(f'{str(source).upper()}.{date.date().isoformat()}.{ext}')
+
+def _create_hv_movie(date: datetime, source: SOURCE):
+	start_time = time.time()
+	is_lasco = source == SOURCE.LASCO_C2
+	rdf_settings = ',1,36,1' if is_lasco else ''
+	layers = f"[{DataSource[str(source).upper()].value},1,100{rdf_settings}]"
+
+	try:
+		movie_id = queueMovie(
+			startTime=date,
+			endTime=date + timedelta(days=1),
+			layers=layers,
+			imageScale=23 if is_lasco else 2.1,
+			frameRate='30',
+			x0='0',
+			y0='0',
+			width='500' if is_lasco else '1000',
+			height='500' if is_lasco else '1000',
+			events='',
+			eventsLabels=False,
+		)['id']
+	except Exception as e:
+		if isinstance(e, requests.exceptions.HTTPError) and e.response is not None:
+			err = e.response.json().get('error')
+		else:
+			err = str(e)
+		log.warning('hv: failed to create %s movie for %s: %s', source, date.date(),  err)
+		return None
+
+	while (elapsed := time.time() - start_time) < MOVIE_WAIT_TIMEOUT:
+		status_info = getMovieStatus(id=movie_id, format="mp4")
+		status = status_info.get("status", 0)
+		movies_queue[(date, source)] = STATUS.WAITING if status == 0 else STATUS.BUILDING
+		if status == 2:
+			log.debug('hv: created %s movie for %s', source, date.date())
+			return movie_id
+		if status == 3:
+			log.error('hv: invalid %s movie for %s', source, date.date())
+			return None
+		time.sleep(3 if elapsed < 60 else 10)
+
+	log.warning('hv: timeout creating %s movie for %s', source, date.date())
+	return None
+
+def _prepare_movie(date: datetime, source: SOURCE):
+	tmp_fname = 'tmp/' / filename(date, source)
+	dst_dir = MOVIES_DIR / Path(f'{date.year}/{date.month:02}')
+	dst_dir.mkdir(exist_ok=True, parents=True)
+
+	if movie_id := _create_hv_movie(date, source):
+		movies_queue[(date, source)] = STATUS.DOWNLOADING
+		movie_bytes = downloadMovie(id=movie_id, format="mp4")
+		save_file(movie_bytes, tmp_fname, overwrite=True)
+		log.debug('hv: downloaded %s movie for %s', source, date.date())
+
+		movies_queue[(date, source)] = STATUS.PROCESSING
+		timestamps = parse_timestamps(tmp_fname, str(source).upper())
+		with open(dst_dir / filename(date, source, 'json'), 'w') as f:
+			json.dump(timestamps, f)
+
+		movies_queue[(date, source)] = STATUS.TRANSCODING
+		transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
+
+		log.debug('hv: prepared %s movie for %s w [%s] frames', source, date.date(), len(timestamps))
+
+		# tmp_fname.unlink(missing_ok=True)
+	
+	del movies_queue[(date, source)]
+
+def prepare_movies(query: list[tuple[datetime, SOURCE]]):
+	for date, source in query:
+		movies_queue[(date, source)] = STATUS.INIT
+		_prepare_movie(date, source)
+
+def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
+	# 1. eq: deepens dark space (brightness=-0.04), boosts coronal contrast (1.35) & gamma (0.85)
+	# 2. unsharp: adds local micro-contrast ("clarity") to coronal loops without harsh halos
+	vf_filter = (
+		"colorlevels=rimin=0.26:gimin=0.16:bimin=0.12,eq=contrast=1.6:brightness=0.31:saturation=0.9,"
+	   "hqdn3d=1.0:1.0:4.0:4.0,"
+		"unsharp=5:5:0.8:5:5:0.0"
+	)
+	crf = 23 if source == SOURCE.SUVI_195 else 22
+	cmd = [
+		"ffmpeg", "-y",
+		"-i", str(input_path),
+		*(["-vf", vf_filter] if source == SOURCE.SUVI_195 else []),
+		"-c:v", "libx264",
+		"-crf", str(crf),			# compression
+		"-preset", "slow",			# Better compression efficiency for static web assets
+		"-tune", "grain" if source == SOURCE.LASCO_C2 else "film",	# Prevents H.264 from smoothing out fine RDF texture
+		"-g", "30",					# Keyframe every 30 frames for snappy JS scrubbing
+		"-pix_fmt", "yuv420p",	 	# Universal browser support (Safari, Chrome, Firefox)
+		"-movflags", "+faststart",	# Moves metadata to file start for instant web playback
+		"-an",						# Strips unused audio track
+		str(output_path)
+	]
+	subprocess.run(cmd, check=True)
