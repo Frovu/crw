@@ -9,13 +9,12 @@ import requests
 from data.sun.timestamp_ocr import parse_timestamps
 from database import log
 
-SOURCE = StrEnum('SOURCE', ['AIA_193', 'SUVI_195', 'EIT_195', 'LASCO_C2'])
+SOURCE = StrEnum('SOURCE', ['AIA_193', 'SUVI_195', 'EIT_195', 'LASCO_C2', 'EUVI_A_195'])
 STATUS = StrEnum('STATUS', ['INIT', 'WAITING', 'BUILDING', 'DOWNLOADING', 'PROCESSING', 'TRANSCODING'])
 MOVIE_WAIT_TIMEOUT = 15 * 60
 
 MOVIES_DIR = os.environ.get('SUN_MOVIES_PATH', 'tmp/SUN')
 movies_queue = {}
-
 def get_queue():
 	return movies_queue
 
@@ -70,21 +69,21 @@ def _prepare_movie(date: datetime, source: SOURCE):
 	dst_dir = MOVIES_DIR / Path(f'{date.year}/{date.month:02}')
 	dst_dir.mkdir(exist_ok=True, parents=True)
 
-	if movie_id := _create_hv_movie(date, source):
-		movies_queue[(date, source)] = STATUS.DOWNLOADING
-		movie_bytes = downloadMovie(id=movie_id, format="mp4")
-		save_file(movie_bytes, tmp_fname, overwrite=True)
-		log.debug('hv: downloaded %s movie for %s', source, date.date())
+	# if movie_id := _create_hv_movie(date, source):
+	# 	movies_queue[(date, source)] = STATUS.DOWNLOADING
+	# 	movie_bytes = downloadMovie(id=movie_id, format="mp4")
+	# 	save_file(movie_bytes, tmp_fname, overwrite=True)
+	# 	log.debug('hv: downloaded %s movie for %s', source, date.date())
 
-		movies_queue[(date, source)] = STATUS.PROCESSING
-		timestamps = parse_timestamps(tmp_fname, str(source).upper())
-		with open(dst_dir / filename(date, source, 'json'), 'w') as f:
-			json.dump(timestamps, f)
+	# movies_queue[(date, source)] = STATUS.PROCESSING
+	# timestamps = parse_timestamps(tmp_fname, str(source).upper())
+	# with open(dst_dir / filename(date, source, 'json'), 'w') as f:
+	# 	json.dump(timestamps, f)
 
-		movies_queue[(date, source)] = STATUS.TRANSCODING
-		transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
+	movies_queue[(date, source)] = STATUS.TRANSCODING
+	transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
 
-		log.debug('hv: prepared %s movie for %s w [%s] frames', source, date.date(), len(timestamps))
+	log.debug('hv: prepared %s movie for %s w [%s] frames', source, date.date(), len(timestamps))
 
 		# tmp_fname.unlink(missing_ok=True)
 	
@@ -98,16 +97,22 @@ def prepare_movies(query: list[tuple[datetime, SOURCE]]):
 def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
 	# 1. eq: deepens dark space (brightness=-0.04), boosts coronal contrast (1.35) & gamma (0.85)
 	# 2. unsharp: adds local micro-contrast ("clarity") to coronal loops without harsh halos
-	vf_filter = (
+	suvi_filter = source == SOURCE.SUVI_195 and (
 		"colorlevels=rimin=0.26:gimin=0.16:bimin=0.12,eq=contrast=1.6:brightness=0.31:saturation=0.9,"
-	   "hqdn3d=1.0:1.0:4.0:4.0,"
+	   	"hqdn3d=1.0:1.0:4.0:4.0,"
 		"unsharp=5:5:0.8:5:5:0.0"
 	)
-	crf = 23 if source == SOURCE.SUVI_195 else 22
+	euvi_filter = source == SOURCE.EUVI_A_195 and (
+		"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.64:brightness=0.14:saturation=0.75,"
+	  	"hqdn3d=1.0:1.0:4.0:4.0,"
+		"unsharp=5:5:0.8:5:5:0.0"
+	)
+	vf_filter = suvi_filter or euvi_filter
+	crf = 24 if source == SOURCE.SUVI_195 else 26 if source == SOURCE.EUVI_A_195 else 22
 	cmd = [
 		"ffmpeg", "-y",
 		"-i", str(input_path),
-		*(["-vf", vf_filter] if source == SOURCE.SUVI_195 else []),
+		*(["-vf", vf_filter] if vf_filter else []),
 		"-c:v", "libx264",
 		"-crf", str(crf),			# compression
 		"-preset", "slow",			# Better compression efficiency for static web assets
