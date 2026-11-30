@@ -33,7 +33,7 @@ import { ExportPreview } from './export/ExportPreview';
 import { InsertControls } from './insert/Insert';
 import { ENLILView } from './panels/ENLIL';
 import { FeidTable } from './panels/FeidPanel';
-import { SunView } from './panels/SDO';
+import { SunView } from './panels/SunView';
 import { SFTFlare } from './panels/SFTFlare';
 import { SWPCHint } from './panels/SWPC';
 import { EruptionsTable } from './tables/Eruptions';

@@ -98,14 +98,12 @@ def _prepare_movie(date: datetime, source: SOURCE):
 
 			set_status(date, source, STATUS.PROCESSING)
 			timestamps = parse_timestamps(tmp_fname, str(source).upper())
-			with open(dst_dir / filename(date, source, 'json'), 'w') as f:
-				json.dump(timestamps, f)
 			failed = [t for t in timestamps if t is None]
 			if len(failed):
 				log.warning("hv: timestamp OCR failed on %s timestamps on %s %s", len(failed), source, date.date())
 
 			set_status(date, source, STATUS.TRANSCODING)
-			transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
+			transcode_movie(tmp_fname, dst_dir / filename(date, source), source, timestamps)
 
 			log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
 
@@ -122,25 +120,27 @@ def submit_prepare_movie(date: datetime, source: SOURCE):
 	set_status(date, source, STATUS.INIT)
 	executor.submit(_prepare_movie, date, source)
 
-def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
-	# 1. eq: deepens dark space (brightness=-0.04), boosts coronal contrast (1.35) & gamma (0.85)
-	# 2. unsharp: adds local micro-contrast ("clarity") to coronal loops without harsh halos
-	suvi_filter = source == SOURCE.SUVI_195 and (
-		"colorlevels=rimin=0.26:gimin=0.16:bimin=0.12,eq=contrast=1.6:brightness=0.31:saturation=0.9,"
-	   	"hqdn3d=1.0:1.0:4.0:4.0,"
-		"unsharp=5:5:0.8:5:5:0.0"
-	)
-	euvi_filter = source == SOURCE.EUVI_A_195 and (
-		"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.64:brightness=0.14:saturation=0.75,"
-	  	"hqdn3d=1.0:1.0:4.0:4.0,"
-		"unsharp=5:5:0.8:5:5:0.0"
-	)
-	eit_filter = source == SOURCE.EIT_195 and (
-		"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.4:brightness=0.14:saturation=0.7,"
-	  	"hqdn3d=1.0:1.0:4.0:4.0,"
-		"unsharp=5:5:0.8:5:5:0.0"
-	)
-	vf_filter = suvi_filter or euvi_filter or eit_filter
+def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timestamps):
+	vf_filter = {
+		SOURCE.SUVI_195: (
+				"colorlevels=rimin=0.26:gimin=0.16:bimin=0.13,eq=contrast=1.63:brightness=0.33:saturation=1,"
+				"hqdn3d=1.0:1.0:4.0:4.0,"
+				"unsharp=5:5:0.8:5:5:0.0"
+			),
+		SOURCE.EUVI_A_195 : (
+			"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.64:brightness=0.14:saturation=0.75,"
+			"hqdn3d=1.0:1.0:4.0:4.0,"
+			"unsharp=5:5:0.8:5:5:0.0"
+		),
+		SOURCE.EIT_195 : (
+			"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.4:brightness=0.14:saturation=0.7,"
+			"hqdn3d=1.0:1.0:4.0:4.0,"
+			"unsharp=5:5:0.8:5:5:0.0"
+		),
+		SOURCE.AIA_193: (
+			'eq=contrast=1.1'
+		)
+	}.get(source)
 	crf = 22 if source == SOURCE.AIA_193 else 26 if source == SOURCE.EUVI_A_195 else 24
 	cmd = [
 		"ffmpeg", "-y",
@@ -153,6 +153,7 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
 		"-g", "30",					# Keyframe every 30 frames for snappy JS scrubbing
 		"-pix_fmt", "yuv420p",	 	# Universal browser support (Safari, Chrome, Firefox)
 		"-movflags", "+faststart",	# Moves metadata to file start for instant web playback
+		"-metadata", f"comment={json.dumps(timestamps)}"
 		"-an",						# Strips unused audio track
 		str(output_path)
 	]

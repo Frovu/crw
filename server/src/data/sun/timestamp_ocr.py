@@ -44,10 +44,10 @@ def parse_timestamps(
 		offset = {
 			'AIA_193': 96,
 			'LASCO_C2': 182,
-			'SUVI_195': 110,
+			'SUVI_195': 112,
 			'EUVI_A_195': 186
 		}.get(source, 100)
-		roi = frame[height - 36 : height - 23, offset : offset + 136]
+		roi = frame[height - 36 : height - 23, offset : offset + 138]
 
 		# 2. Preprocess for white text + black border on grey background:
 		gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)

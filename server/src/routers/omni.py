@@ -1,4 +1,5 @@
-from flask import Blueprint, request
+from flask import Blueprint, request, send_from_directory
+from datetime import datetime, timezone
 
 import data.omni.query as omni
 from data import particles_and_xrays
@@ -113,3 +114,10 @@ def _sun_cov_post():
 		raise ValueError('Interval too large')
 	sources = [sun.SOURCE(s.lower()) for s in sources]
 	return sun.obtain(t_from, t_to, sources, overwrite)
+
+@bp.route("/sun", methods=['GET'])
+def serve_video():
+	time = int(request.args.get('time', 0))
+	date = datetime.fromtimestamp(time, timezone.utc)
+	source = sun.SOURCE(str(request.args.get('source')).lower())
+	return send_from_directory(sun.dir_path(date), sun.filename(date, source), mimetype="video/mp4")
