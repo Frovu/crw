@@ -105,10 +105,11 @@ def _sun_cov_get():
 @bp.route('/sun/coverage', methods=['POST'])
 @route_shielded
 def _sun_cov_post():
-	t_from = int(request.args.get('from', 0))
-	t_to = int(request.args.get('to', 0))
-	sources = request.args.get('sources', 'AIA_193').split(',')
+	t_from = int(request.json.get('from', 0))
+	t_to = int(request.json.get('to', 0))
+	sources = request.json.get('sources', ['AIA_193'])
+	overwrite = request.json.get('overwrite', False)
 	if t_to - t_from > 86400 * 400:
 		raise ValueError('Interval too large')
-	sources = [sun.SOURCE(s) for s in sources]
-	return sun.obtain(t_from, t_to, sources)
+	sources = [sun.SOURCE(s.lower()) for s in sources]
+	return sun.obtain(t_from, t_to, sources, overwrite)

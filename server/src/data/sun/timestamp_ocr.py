@@ -1,17 +1,19 @@
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-import re, cv2, pytesseract, os
+import re, cv2, pytesseract, os, atexit
 import numpy as np
 from datetime import datetime, timezone
-from database import log
 
 os.environ["OMP_THREAD_LIMIT"] = "1"
 TS_PATTERN = re.compile(r"(\d{4}).(\d{2}).(\d{2}).*(\d{2}).(\d{2}).(\d{2})")
 
-def _ocr_worker(roi_gray: np.ndarray) -> int | None:
+process_pool = ProcessPoolExecutor(max_workers=10)
+atexit.register(process_pool.shutdown, wait=False)
+
+def _ocr_worker(roi_gray: np.ndarray, source: str) -> int | None:
 	upscaled = cv2.resize(roi_gray, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
-	blurred = cv2.GaussianBlur(upscaled, (3, 3), 0)
-	_, thresh = cv2.threshold(blurred, 135, 255, cv2.THRESH_BINARY_INV)
+	blurred = cv2.GaussianBlur(upscaled, (5, 5), 0)
+	_, thresh = cv2.threshold(blurred, 143 if source == 'LASCO_C2' else 135, 255, cv2.THRESH_BINARY_INV)
 
 	raw_text = pytesseract.image_to_string(thresh, config="--psm 7").strip()
 
@@ -22,7 +24,7 @@ def _ocr_worker(roi_gray: np.ndarray) -> int | None:
 	except:
 		cv2.imwrite("tmp/debug_roi.png", thresh)
 		cv2.imwrite("tmp/debug_roi2.png", blurred)
-		log.debug(f"hv: timestamp OCR failed: [{raw_text}]")
+		print(f"WARN: hv: timestamp OCR failed: [{raw_text}]")
 		return None
 
 def parse_timestamps(
@@ -30,7 +32,6 @@ def parse_timestamps(
 	source: str
 ):
 	cap = cv2.VideoCapture(path)
-	width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
 	height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
 	rois = []
@@ -42,19 +43,19 @@ def parse_timestamps(
 
 		offset = {
 			'AIA_193': 96,
-			'LASCO_C2': 180,
+			'LASCO_C2': 182,
 			'SUVI_195': 110,
 			'EUVI_A_195': 186
 		}.get(source, 100)
-		roi = frame[height - 36 : height - 23, offset : offset + 134]
+		roi = frame[height - 36 : height - 23, offset : offset + 136]
 
 		# 2. Preprocess for white text + black border on grey background:
 		gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
 		rois.append(gray)
 
 	cap.release()
-	with ProcessPoolExecutor(max_workers=8) as pool:
-		timestamps = list(pool.map(_ocr_worker, rois))
+	with process_pool as pool:
+		timestamps = list(pool.map(_ocr_worker, rois, [source for _ in rois]))
 
 	# linear interp single missing timestamps
 	for i, tst in enumerate(timestamps):

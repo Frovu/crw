@@ -10,7 +10,7 @@ type Status = (typeof sunStatus)[number];
 
 const COLOR: { [k in Status]: string } = {
 	missing: 'bg-crimson/80',
-	init: 'bg-white',
+	init: 'bg-text',
 	waiting: 'bg-skyblue',
 	building: 'bg-blue',
 	downloading: 'bg-purple',
@@ -43,12 +43,24 @@ export function SunMoviesControls() {
 	});
 
 	const { mutate: obtain } = useMutation({
-		mutationFn: ({ sources, start, end }: { sources: readonly Source[]; start: number; end: number }) =>
+		mutationFn: ({
+			overwrite,
+			sources,
+			start,
+			end,
+		}: {
+			sources: readonly Source[];
+			start: number;
+			end: number;
+			overwrite?: boolean;
+		}) =>
 			apiPost('omni/sun/coverage', {
 				from: start,
 				to: end,
 				sources,
+				overwrite,
 			}),
+		onSuccess: () => query.refetch(),
 		onError: (err: Error) => logError(err.toString()),
 	});
 
@@ -74,7 +86,12 @@ export function SunMoviesControls() {
 							{query.data[source].map((status, i) => (
 								<div
 									onDoubleClick={() =>
-										obtain({ sources: [source], start: query.data.time[i], end: query.data.time[i] + 1 })
+										obtain({
+											sources: [source],
+											start: query.data.time[i],
+											end: query.data.time[i] + 1,
+											overwrite: true,
+										})
 									}
 									key={source + i}
 									title={`${prettyDate(query.data.time[i])} ${source}: ${status}`}

@@ -1,9 +1,11 @@
 
 from hvpy import DataSource, queueMovie, getMovieStatus, downloadMovie, save_file
 from datetime import datetime, timedelta
+from threading import Lock
+from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
 from pathlib import Path
-import time, subprocess, os, json
+import time, subprocess, os, json, traceback
 import requests
 
 from data.sun.timestamp_ocr import parse_timestamps
@@ -15,10 +17,18 @@ MOVIE_WAIT_TIMEOUT = 15 * 60
 
 MOVIES_DIR = os.environ.get('SUN_MOVIES_PATH', 'tmp/SUN')
 
-movies_queue: dict[tuple[datetime, SOURCE], STATUS] = {}
+movies_status: dict[tuple[datetime, SOURCE], STATUS] = {}
+movies_lock = Lock()
+executor = ThreadPoolExecutor(max_workers=8)
 
-def get_queue(key):
-	return movies_queue.get(key)
+def get_status(date: datetime, source: SOURCE):
+	with movies_lock:
+		status = movies_status.get((date, source))
+	return status
+
+def set_status(date: datetime, source: SOURCE, val: STATUS):
+	with movies_lock:
+		movies_status[(date, source)] = val
 
 def dir_path(date: datetime):
 	return MOVIES_DIR / Path(f'{date.year}/{date.month:02}')
@@ -32,10 +42,11 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 	rdf_settings = ',1,36,1' if is_lasco else ''
 	layers = f"[{DataSource[str(source).upper()].value},1,100{rdf_settings}]"
 
+	log.debug('hv: queuing %s movie for %s', source, date.date())
 	try:
 		movie_id = queueMovie(
-			startTime=date,
-			endTime=date + timedelta(days=1),
+			startTime=date.replace(tzinfo=None),
+			endTime=date.replace(tzinfo=None) + timedelta(days=1),
 			layers=layers,
 			imageScale=23 if is_lasco else 2.1,
 			frameRate='30',
@@ -48,7 +59,10 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 		)['id']
 	except Exception as e:
 		if isinstance(e, requests.exceptions.HTTPError) and e.response is not None:
-			err = e.response.json().get('error')
+			try:
+				err = e.response.json().get('error')
+			except:
+				err = str(e)
 		else:
 			err = str(e)
 		log.warning('hv: failed to create %s movie for %s: %s', source, date.date(),  err)
@@ -57,7 +71,7 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 	while (elapsed := time.time() - start_time) < MOVIE_WAIT_TIMEOUT:
 		status_info = getMovieStatus(id=movie_id, format="mp4")
 		status = status_info.get("status", 0)
-		movies_queue[(date, source)] = STATUS.WAITING if status == 0 else STATUS.BUILDING
+		set_status(date, source, STATUS.WAITING if status == 0 else STATUS.BUILDING)
 		if status == 2:
 			log.debug('hv: created %s movie for %s', source, date.date())
 			return movie_id
@@ -70,35 +84,43 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 	return None
 
 def _prepare_movie(date: datetime, source: SOURCE):
-	start_time = time.time()
-	tmp_fname = 'tmp/' / filename(date, source)
-	dst_dir = dir_path(date)
-	dst_dir.mkdir(exist_ok=True, parents=True)
+	try:
+		start_time = time.time()
+		tmp_fname = 'tmp/' / filename(date, source)
+		dst_dir = dir_path(date)
+		dst_dir.mkdir(exist_ok=True, parents=True)
 
-	if movie_id := _create_hv_movie(date, source):
-		movies_queue[(date, source)] = STATUS.DOWNLOADING
-		movie_bytes = downloadMovie(id=movie_id, format="mp4")
-		save_file(movie_bytes, tmp_fname, overwrite=True)
-		log.debug('hv: downloaded %s movie for %s', source, date.date())
+		if movie_id := _create_hv_movie(date, source):
+			set_status(date, source, STATUS.DOWNLOADING)
+			movie_bytes = downloadMovie(id=movie_id, format="mp4")
+			save_file(movie_bytes, tmp_fname, overwrite=True)
+			log.debug('hv: downloaded %s movie for %s', source, date.date())
 
-		movies_queue[(date, source)] = STATUS.PROCESSING
-		timestamps = parse_timestamps(tmp_fname, str(source).upper())
-		with open(dst_dir / filename(date, source, 'json'), 'w') as f:
-			json.dump(timestamps, f)
+			set_status(date, source, STATUS.PROCESSING)
+			timestamps = parse_timestamps(tmp_fname, str(source).upper())
+			with open(dst_dir / filename(date, source, 'json'), 'w') as f:
+				json.dump(timestamps, f)
+			failed = [t for t in timestamps if t is None]
+			if len(failed):
+				log.warning("hv: timestamp OCR failed on %s timestamps on %s %s", len(failed), source, date.date())
 
-		movies_queue[(date, source)] = STATUS.TRANSCODING
-		transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
+			set_status(date, source, STATUS.TRANSCODING)
+			transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
 
-		log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
+			log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
 
-		tmp_fname.unlink(missing_ok=True)
-	
-	del movies_queue[(date, source)]
+			tmp_fname.unlink(missing_ok=True)
 
-def prepare_movies(query: list[tuple[datetime, SOURCE]]):
-	for date, source in query:
-		movies_queue[(date, source)] = STATUS.INIT
-		_prepare_movie(date, source)
+		with movies_lock:
+			del movies_status[(date, source)]
+	except:
+		log.error('hv: failed on %s %s: %s', source, date.date(), traceback.format_exc())
+		with movies_lock:
+			del movies_status[(date, source)]
+
+def submit_prepare_movie(date: datetime, source: SOURCE):
+	set_status(date, source, STATUS.INIT)
+	executor.submit(_prepare_movie, date, source)
 
 def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
 	# 1. eq: deepens dark space (brightness=-0.04), boosts coronal contrast (1.35) & gamma (0.85)
@@ -134,4 +156,4 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
 		"-an",						# Strips unused audio track
 		str(output_path)
 	]
-	subprocess.run(cmd, check=True)
+	subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
