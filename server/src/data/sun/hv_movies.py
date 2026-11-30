@@ -65,27 +65,28 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 	return None
 
 def _prepare_movie(date: datetime, source: SOURCE):
+	start_time = time.time()
 	tmp_fname = 'tmp/' / filename(date, source)
 	dst_dir = MOVIES_DIR / Path(f'{date.year}/{date.month:02}')
 	dst_dir.mkdir(exist_ok=True, parents=True)
 
-	# if movie_id := _create_hv_movie(date, source):
-	# 	movies_queue[(date, source)] = STATUS.DOWNLOADING
-	# 	movie_bytes = downloadMovie(id=movie_id, format="mp4")
-	# 	save_file(movie_bytes, tmp_fname, overwrite=True)
-	# 	log.debug('hv: downloaded %s movie for %s', source, date.date())
+	if movie_id := _create_hv_movie(date, source):
+		movies_queue[(date, source)] = STATUS.DOWNLOADING
+		movie_bytes = downloadMovie(id=movie_id, format="mp4")
+		save_file(movie_bytes, tmp_fname, overwrite=True)
+		log.debug('hv: downloaded %s movie for %s', source, date.date())
 
-	# movies_queue[(date, source)] = STATUS.PROCESSING
-	# timestamps = parse_timestamps(tmp_fname, str(source).upper())
-	# with open(dst_dir / filename(date, source, 'json'), 'w') as f:
-	# 	json.dump(timestamps, f)
+		movies_queue[(date, source)] = STATUS.PROCESSING
+		timestamps = parse_timestamps(tmp_fname, str(source).upper())
+		with open(dst_dir / filename(date, source, 'json'), 'w') as f:
+			json.dump(timestamps, f)
 
-	movies_queue[(date, source)] = STATUS.TRANSCODING
-	transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
+		movies_queue[(date, source)] = STATUS.TRANSCODING
+		transcode_movie(tmp_fname, dst_dir / filename(date, source), source)
 
-	log.debug('hv: prepared %s movie for %s w [%s] frames', source, date.date(), len(timestamps))
+		log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
 
-		# tmp_fname.unlink(missing_ok=True)
+		tmp_fname.unlink(missing_ok=True)
 	
 	del movies_queue[(date, source)]
 
@@ -107,8 +108,13 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE):
 	  	"hqdn3d=1.0:1.0:4.0:4.0,"
 		"unsharp=5:5:0.8:5:5:0.0"
 	)
-	vf_filter = suvi_filter or euvi_filter
-	crf = 24 if source == SOURCE.SUVI_195 else 26 if source == SOURCE.EUVI_A_195 else 22
+	eit_filter = source == SOURCE.EIT_195 and (
+		"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.4:brightness=0.14:saturation=0.7,"
+	  	"hqdn3d=1.0:1.0:4.0:4.0,"
+		"unsharp=5:5:0.8:5:5:0.0"
+	)
+	vf_filter = suvi_filter or euvi_filter or eit_filter
+	crf = 22 if source == SOURCE.AIA_193 else 26 if source == SOURCE.EUVI_A_195 else 24
 	cmd = [
 		"ffmpeg", "-y",
 		"-i", str(input_path),

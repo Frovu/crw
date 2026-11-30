@@ -16,4 +16,5 @@ import data.sun.hv_movies as movies
 from datetime import datetime 
 
 if __name__ == '__main__':
-	movies.prepare_movies([(datetime(2025, 12, 1, 0, 0), movies.SOURCE.SUVI_195)])
+	movies.prepare_movies([(datetime(2005, 12, 1, 0, 0), movies.SOURCE.EIT_195)])
+	movies.prepare_movies([(datetime(2003, 10, 28, 0, 0), movies.SOURCE.EIT_195)])
