@@ -2,6 +2,7 @@ from flask import Blueprint, request
 
 import data.omni.query as omni
 from data import particles_and_xrays
+from data.sun import sun
 from routers.utils import route_shielded, require_role, msg
 
 bp = Blueprint('omni', __name__, url_prefix='/api/omni')
@@ -92,3 +93,22 @@ def remove():
 
 	count = omni.remove((t_from, t_to), groups)
 	return msg(f'Removed [{count}] hour{"s" if count == 1 else ""} of ' + ','.join([str(g.value).upper() for g in groups]))
+
+
+@bp.route('/sun/coverage', methods=['GET'])
+@route_shielded
+def _sun_cov_get():
+	t_from = int(request.args.get('from', 0))
+	t_to = int(request.args.get('to', 0))
+	return sun.get(t_from, t_to)
+
+@bp.route('/sun/coverage', methods=['POST'])
+@route_shielded
+def _sun_cov_post():
+	t_from = int(request.args.get('from', 0))
+	t_to = int(request.args.get('to', 0))
+	sources = request.args.get('sources', 'AIA_193').split(',')
+	if t_to - t_from > 86400 * 400:
+		raise ValueError('Interval too large')
+	sources = [sun.SOURCE(s) for s in sources]
+	return sun.obtain(t_from, t_to, sources)

@@ -10,13 +10,18 @@ from data.sun.timestamp_ocr import parse_timestamps
 from database import log
 
 SOURCE = StrEnum('SOURCE', ['AIA_193', 'SUVI_195', 'EIT_195', 'LASCO_C2', 'EUVI_A_195'])
-STATUS = StrEnum('STATUS', ['INIT', 'WAITING', 'BUILDING', 'DOWNLOADING', 'PROCESSING', 'TRANSCODING'])
+STATUS = StrEnum('STATUS', ['MISSING', 'INIT', 'WAITING', 'BUILDING', 'DOWNLOADING', 'PROCESSING', 'TRANSCODING', 'READY'])
 MOVIE_WAIT_TIMEOUT = 15 * 60
 
 MOVIES_DIR = os.environ.get('SUN_MOVIES_PATH', 'tmp/SUN')
-movies_queue = {}
-def get_queue():
-	return movies_queue
+
+movies_queue: dict[tuple[datetime, SOURCE], STATUS] = {}
+
+def get_queue(key):
+	return movies_queue.get(key)
+
+def dir_path(date: datetime):
+	return MOVIES_DIR / Path(f'{date.year}/{date.month:02}')
 
 def filename(date: datetime, source: SOURCE, ext='mp4'):
 	return Path(f'{str(source).upper()}.{date.date().isoformat()}.{ext}')
@@ -67,7 +72,7 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 def _prepare_movie(date: datetime, source: SOURCE):
 	start_time = time.time()
 	tmp_fname = 'tmp/' / filename(date, source)
-	dst_dir = MOVIES_DIR / Path(f'{date.year}/{date.month:02}')
+	dst_dir = dir_path(date)
 	dst_dir.mkdir(exist_ok=True, parents=True)
 
 	if movie_id := _create_hv_movie(date, source):

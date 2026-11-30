@@ -102,26 +102,20 @@ def _list_events():
 	
 	return query.select_events(entity, uid, include, changelog)
 
-@bp.route('/table_structure/', methods=['GET'])
-@route_shielded
-def events_tables_info():
-	return query.render_table_structure(session.get('uid'))
-
 @bp.route('/cme_heighttime', methods=['GET'])
 @route_shielded
 def _cme_ht():
-	t_from = int(request.args.get('from'))
-	t_to = int(request.args.get('to'))
+	t_from = int(request.args.get('from', 0))
+	t_to = int(request.args.get('to', 0))
 	if t_to - t_from > 86400 * 16:
 		raise ValueError('Interval too large')
 	return lasco_cme.plot_height_time(t_from, t_to)
 
-
 @bp.route('/chimera', methods=['GET'])
 @route_shielded
 def _list_chimera():
-	t_from = int(request.args.get('from'))
-	t_to = int(request.args.get('to'))
+	t_from = int(request.args.get('from', 0))
+	t_to = int(request.args.get('to', 0))
 	if t_to - t_from > 86400 * 7:
 		raise ValueError('Interval too large')
 	return chimera.fetch_list(t_from, t_to)
@@ -129,8 +123,8 @@ def _list_chimera():
 @bp.route('/sun_images', methods=['GET'])
 @route_shielded
 def _list_sdo():
-	t_from = int(request.args.get('from'))
-	t_to = int(request.args.get('to'))
+	t_from = int(request.args.get('from', 0))
+	t_to = int(request.args.get('to', 0))
 	source = request.args.get('source', 'AIA 193')
 	if t_to - t_from > 86400 * 3:
 		raise ValueError('Interval too large')
@@ -140,7 +134,7 @@ def _list_sdo():
 @bp.route('/enlil', methods=['GET'])
 @route_shielded
 def _resolve_enlil():
-	eid = int(request.args.get('id'))
+	eid = int(request.args.get('id', 0))
 	fname = donki.resolve_enlil(eid)
 	return { 'filename': fname }
 

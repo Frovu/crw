@@ -1,2 +1,0 @@
-
-IMAMGE_OPTIONS = []

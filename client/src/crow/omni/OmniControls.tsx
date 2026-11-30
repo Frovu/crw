@@ -7,8 +7,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { color, logError, logSuccess } from '../../app/app';
 import CoveragePlot from '../../plots/CoveragePlot';
 import { withConfirmation } from '../../components/Confirmation';
+import { SunMoviesControls } from './SunMoviesControls';
 
-const groupOptions = ['*ALL', ...omniGroups] as const;
+const groupOptions = ['*ALL', ...omniGroups, 'SUN'] as const;
 const scId = {
 	1: 'HEOS',
 	51: 'WIND',
@@ -44,12 +45,10 @@ function Menu() {
 	return <></>;
 }
 
-function Panel() {
+function OmniControlsComp({ groups }: { groups: readonly (typeof omniGroups)[number][] }) {
 	const { start, end } = useCrowWindowDebounced();
 	const queryClient = useQueryClient();
-	const [groupState, setGroup] = useState<(typeof groupOptions)[number]>('*ALL');
 	const [overwrite, setOverwrite] = useState(false);
-	const groups = groupState === '*ALL' ? omniGroups : [groupState];
 	const sourceOpts = [...new Set(groups.flatMap((gr) => omniSourceOptions[gr]))];
 
 	const query = useQuery({
@@ -137,19 +136,7 @@ function Panel() {
 		withConfirmation(`Re-fetch ${groups[0]} 1957-now`, 'This will take several minutes', () => bulkObtainMut(groups[0]));
 
 	return (
-		<div className="h-full text-sm flex flex-col">
-			<div className="flex gap-[2px] p-[2px]">
-				{groupOptions.map((opt) => (
-					<Button
-						key={opt}
-						variant="default"
-						className={cn('grow max-w-20', opt === groupState && 'font-bold text-cyan border-cyan')}
-						onClick={() => setGroup(opt)}
-					>
-						{opt}
-					</Button>
-				))}
-			</div>
+		<>
 			<div className="flex flex-wrap pl-1 gap-[2px]">
 				<Button
 					title='If set to "overwrite": write all values (including gaps) from specified source, otherwise only write in gaps'
@@ -207,6 +194,28 @@ function Panel() {
 					</Button>
 				)}
 			</div>
+		</>
+	);
+}
+
+function Panel() {
+	const [groupState, setGroup] = useState<(typeof groupOptions)[number]>('*ALL');
+	return (
+		<div className="h-full text-sm flex flex-col">
+			<div className="flex gap-[2px] p-[2px]">
+				{groupOptions.map((opt) => (
+					<Button
+						key={opt}
+						variant="default"
+						className={cn('grow max-w-20', opt === groupState && 'font-bold text-cyan border-cyan')}
+						onClick={() => setGroup(opt)}
+					>
+						{opt}
+					</Button>
+				))}
+			</div>
+			{groupState !== 'SUN' && <OmniControlsComp groups={groupState === '*ALL' ? omniGroups : [groupState]} />}
+			{groupState === 'SUN' && <SunMoviesControls />}
 		</div>
 	);
 }

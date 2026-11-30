@@ -9,6 +9,7 @@ import events.query
 import events.misc.text_transforms
 import crow.rsm.core
 import data.omni.variables as omni
+import data.sun.hv_movies as sun_movies
 from events.columns.context import SRC_COL_ORDERING_OPTIONS
 from events.source import chimera
 from events.samples import FILTER_OPS
@@ -62,6 +63,8 @@ with open(TARGET, 'w') as f:
 	export_const('omniSources', [str(s.value).upper() for s in omni.SOURCE])
 	export_const('omniSourceOptions', { g.value.upper(): [s.value.upper() for s in sc] for g, sc in omni.GROUP_SOURCES.items()}) # type: ignore
 	export_const('omniVariables', [var.as_dict() for var in omni.omni_variables])
+	export_const('sunSources', [str(g.value).upper() for g in sun_movies.SOURCE])
+	export_const('sunStatus', [str(g.value) for g in sun_movies.STATUS])
 
 	f.write('export type Column = StaticColumn | ComputedColumn;\n\n')
 	for src, text in rendered.items():

@@ -306,6 +306,19 @@ export const omniVariables = [
 	},
 ] as const;
 
+export const sunSources = ['AIA_193', 'SUVI_195', 'EIT_195', 'LASCO_C2', 'EUVI_A_195'] as const;
+
+export const sunStatus = [
+	'missing',
+	'init',
+	'waiting',
+	'building',
+	'downloading',
+	'processing',
+	'transcoding',
+	'ready',
+] as const;
+
 export type Column = StaticColumn | ComputedColumn;
 
 export type StaticColumn = {
