@@ -11,16 +11,21 @@ process_pool = ProcessPoolExecutor(max_workers=10)
 # atexit.register(process_pool.shutdown, wait=False)
 
 def _ocr_worker(roi_gray: np.ndarray, source: str) -> int | None:
-	upscaled = cv2.resize(roi_gray, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+	upscaled = cv2.resize(roi_gray, None, fx=4, fy=4, interpolation=cv2.INTER_LANCZOS4)
 	blurred = cv2.GaussianBlur(upscaled, (5, 5), 0)
-	_, thresh = cv2.threshold(blurred, 143 if source == 'LASCO_C2' else 135, 255, cv2.THRESH_BINARY_INV)
+	_, thresh = cv2.threshold(blurred, 143 if source == 'LASCO_C2' else 135, 255, cv2.THRESH_OTSU)
 
 	raw_text = pytesseract.image_to_string(thresh, config="--psm 7").strip()
 
 	match = TS_PATTERN.search(raw_text)
 	try:
 		if not match: raise Exception()
-		return int(datetime(*[int(a) for a in match.groups()], tzinfo=timezone.utc).timestamp())
+		res = int(datetime(*[int(a) for a in match.groups()], tzinfo=timezone.utc).timestamp())
+		if res <= 1764549981:
+			print(datetime.utcfromtimestamp(res))
+			cv2.imwrite("tmp/debug_roi.png", thresh)
+			cv2.imwrite("tmp/debug_roi2.png", blurred)
+		return res
 	except:
 		cv2.imwrite("tmp/debug_roi.png", thresh)
 		cv2.imwrite("tmp/debug_roi2.png", blurred)
@@ -57,11 +62,11 @@ def parse_timestamps(
 	with process_pool as pool:
 		timestamps = list(pool.map(_ocr_worker, rois, [source for _ in rois]))
 
-	# linear interp single missing timestamps
+	m_cadence = round(np.median(np.diff(np.array(timestamps))))
+
 	for i, tst in enumerate(timestamps):
-		if tst is None and i > 0 and i < len(timestamps) - 1:
-			prev, aft = timestamps[i-1], timestamps[i+1]
-			if prev is not None and aft is not None:
-				timestamps[i] = (prev + aft) // 2
+		bad = tst and next((t for t in timestamps[i:] if t and t < tst), None)
+		if i > 0 and (tst is None or bad):
+			timestamps[i] = timestamps[i - 1] + m_cadence
 
 	return timestamps

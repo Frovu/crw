@@ -5,7 +5,7 @@ import { useCrowWindowDebounced } from '../../crow/core/crowSettings';
 import { font } from '../../plots/common/plotUtil';
 import { prettyDate } from '../../util';
 import { useFeidCursor } from '../core/eventsState';
-import { setSpeed, useSolarState, useSolarStore } from '../core/solar';
+import { getSolarCursor, setSpeed, useSolarState, useSolarStore } from '../core/solar';
 import type { EventsPanel } from '../core/util';
 import { useContext, useEffect, useRef } from 'react';
 import { useSunMovieQueries } from './sunMovies';
@@ -24,7 +24,9 @@ export function Panel() {
 	const crowMode = useNodeExists('Crow Controls');
 	const crowWindow = useCrowWindowDebounced();
 	const { start: feidTime } = useFeidCursor();
-	const { speed, cursor, view, eventView, userView, cmeExpectedView } = useSolarState()();
+	const { speed, view, eventView, userView, cmeExpectedView } = useSolarState()();
+	const cursorRef = useRef<HTMLDivElement>(null);
+	const cursorTextRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const end = crowMode ? crowWindow.end : Math.floor(feidTime.getTime() / 864e5) * 86400;
 	const start = crowMode ? crowWindow.start : end - 86400 * 7;
@@ -44,15 +46,20 @@ export function Panel() {
 	});
 
 	useEffect(() => {
-		const interv = setInterval(() => {
-			useSolarStore.setState((state) => {
-				if (!state.cursor || !state.view) return;
-				state.cursor += 300;
-				if (state.cursor > state.view.end) state.cursor = state.view.start;
-			});
-		}, 1000 / speed);
-		return () => clearInterval(interv);
-	}, [view, speed]);
+		const tick = () => {
+			const { view } = useSolarStore.getState();
+			if (!cursorRef.current || !cursorTextRef.current || !view) return;
+			const cursor = getSolarCursor();
+			const left = ((cursor - start) / (end - start)) * size.width;
+			// cursorRef.current.style.left = left.toFixed(0) + 'px';
+			cursorRef.current.style.transform = `translate3d(${left.toFixed(0)}px, 0, 0)`;
+			cursorTextRef.current.textContent = new Date(cursor * 1e3).toISOString().replace('T', ' ').slice(0, 16);
+
+			frame = requestAnimationFrame(tick);
+		};
+		let frame = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(frame);
+	}, [size.width, start, end]);
 
 	useEffect(() => {
 		console.log('draw');
@@ -97,16 +104,13 @@ export function Panel() {
 	return (
 		<div className="flex flex-col relative">
 			<canvas ref={canvasRef} />
-			{cursor && (
-				<div
-					className="bg-white w-[1px] absolute"
-					style={{ left: ((cursor - start) / (end - start)) * size.width, height: size.height - footerH - controlsH }}
-				/>
-			)}
+			<div
+				ref={cursorRef}
+				className="bg-white w-[1px] absolute"
+				style={{ left: -1, height: size.height - footerH - controlsH }}
+			/>
 			<div className="flex items-center h-[24px] border bt-1 text-sm">
-				<div className="text-dark px-1 text-xs w-32">
-					{cursor && new Date(cursor * 1e3).toISOString().replace('T', ' ').slice(0, 16)}
-				</div>
+				<div ref={cursorTextRef} className="text-dark px-1 text-xs w-32" />
 				<div>
 					spd:{' '}
 					<NumberInput className="w-14 h-4.5" type="number" value={speed} min={1} max={100} onChange={setSpeed} />

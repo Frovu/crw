@@ -29,13 +29,14 @@ function parseTimestamps(buffer: ArrayBuffer) {
 	return null;
 }
 
-export function useSunMovieQueries(times: number[], sources: (typeof sunSources)[number][]) {
+export function useSunMovieQueries(times: (number | null)[], sources: (typeof sunSources)[number][]) {
 	return useQueries({
 		queries: times.flatMap((time) =>
 			sources.map((source) => ({
+				enabled: time != null,
 				queryKey: ['sun', source, time],
 				queryFn: async () => {
-					const para = new URLSearchParams({ time: time.toString(), source }).toString();
+					const para = new URLSearchParams({ time: time!.toString(), source }).toString();
 					const uri = `${import.meta.env.VITE_API}api/omni/sun?${para}`;
 					const res = await fetch(uri);
 
@@ -57,7 +58,7 @@ export function useSunMovieQueries(times: number[], sources: (typeof sunSources)
 	});
 }
 
-export function useSunMovie(time: number, source: (typeof sunSources)[number]) {
+export function useSunMovie(time: number | null, source: (typeof sunSources)[number]) {
 	const query = useSunMovieQueries([time], [source])[0];
 
 	const videoUrl = useMemo(() => {

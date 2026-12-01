@@ -150,7 +150,7 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timesta
 		"-crf", str(crf),			# compression
 		"-preset", "slow",			# Better compression efficiency for static web assets
 		"-tune", "grain" if source == SOURCE.LASCO_C2 else "film",	# Prevents H.264 from smoothing out fine RDF texture
-		"-g", "30",					# Keyframe every 30 frames for snappy JS scrubbing
+		"-g", "20",					# Keyframe every 20 frames for snappy JS scrubbing
 		"-pix_fmt", "yuv420p",	 	# Universal browser support (Safari, Chrome, Firefox)
 		"-movflags", "+faststart",	# Moves metadata to file start for instant web playback
 		"-metadata", f"comment={json.dumps(timestamps)}"

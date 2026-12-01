@@ -18,7 +18,6 @@ export type SolarEventInfo = {
 };
 
 const defaultState = {
-	cursor: null as number | null,
 	speed: 10,
 	cmeExpectedView: null as Interval | null,
 	eventView: null as Interval | null,
@@ -26,6 +25,9 @@ const defaultState = {
 	userView: null as Interval | null,
 	view: null as Interval | null,
 };
+
+let cursor = 0;
+let cursorInterv: ReturnType<typeof setInterval>;
 
 type Store = typeof defaultState;
 
@@ -43,9 +45,28 @@ export const useSolarStore = create<Store>()(
 	),
 );
 
+export const initSolarCursor = (state: Store) => {
+	clearInterval(cursorInterv);
+	if (!state.view) return;
+	const { start, end } = state.view;
+	if (cursor < start || cursor > end) {
+		cursor = start;
+	}
+
+	cursorInterv = setInterval(() => {
+		cursor += 300;
+		if (cursor > end) {
+			cursor = start;
+		}
+	}, 1000 / state.speed);
+};
+
+export const getSolarCursor = () => cursor;
+
 export const setSpeed = (spd: number | null) =>
 	useSolarStore.setState((state) => {
 		state.speed = spd ?? 1;
+		initSolarCursor(state);
 	});
 
 export const useSolarState: () => typeof useSolarStore = () => {
@@ -115,8 +136,7 @@ export const useSolarState: () => typeof useSolarStore = () => {
 					state.view.end !== state.userView.end
 				)
 					state.view = state.eventView ?? cmeExpectedView;
-				if (!state.cursor || state.cursor < state.view.start || state.cursor > state.view.end)
-					state.cursor = state.view.start;
+				initSolarCursor(state);
 			});
 
 			return true;
