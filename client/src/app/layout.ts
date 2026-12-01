@@ -293,10 +293,14 @@ export const useLayout = () => {
 	}, [apps, dragFrom, dragTo]);
 };
 
-export const useNodeExists = (type: string) => {
+export const useFindNodes = (type: string) => {
 	const layouts = useLayoutsStore((state) => state.apps[getApp()]);
-	if (!layouts) return false;
+	if (!layouts) return [];
 	const { list, active } = layouts;
 	const st = list[active] ?? list.default;
-	return !!Object.values(st.items).find((p) => p?.type === type);
+	return Object.values(st.items).filter((p) => p?.type === type);
+};
+
+export const useNodeExists = (type: string) => {
+	return useFindNodes(type).length > 0;
 };

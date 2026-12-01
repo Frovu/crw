@@ -69,38 +69,7 @@ export function useSunViewParams() {
 	const erupt = useSelectedSource('sources_erupt', true);
 	const { start: feidTime } = useFeidCursor();
 
-	return useMemo(() => {
-		const cme = (() => {
-			if (!cmes) return null;
-			if (cursor?.entity === 'cme') return cmes.entry(cmes.data[cursor.row]);
-			if (!erupt) return null;
-			const link = getSourceLink('cme', 'LSC');
-			const idColIdx = cmes.index[link.id]!;
-			const found = cmes.data.find((row) => row[0] === 'LSC' && equalValues(row[idColIdx], erupt[link.link]));
-			return found ? cmes.entry(found) : null;
-		})();
-
-		if (flares && cursor?.entity === 'flare') {
-			const { start_time: time, lat, lon, src, class: ent } = flares.entry(flares.data[cursor.row]);
-			return { time, lat, lon, src, ent };
-		}
-
-		if (cme) {
-			const { time, lat, lon, src } = cme;
-			const angle = cme.central_angle ?? cme.measurement_angle;
-			return { time, lat, lon, src, ent: 'CME', angle, width: cme.angular_width };
-		}
-
-		if (erupt) {
-			const { cme_time, flr_start, lat, lon, coords_source } = erupt;
-			const time = flr_start ?? cme_time!;
-			return { time, lat, lon, ent: coords_source };
-		}
-
-		return {
-			time: feidTime,
-		};
-	}, [cmes, cursor, erupt, feidTime, flares]);
+	return useMemo(() => {}, [cmes, cursor, erupt, feidTime, flares]);
 }
 
 export function Panel() {

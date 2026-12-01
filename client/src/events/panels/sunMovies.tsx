@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import type { sunSources } from '../../api';
 import { useMemo, useEffect } from 'react';
 import { logError } from '../../app/app';
@@ -29,28 +29,36 @@ function parseTimestamps(buffer: ArrayBuffer) {
 	return null;
 }
 
-export function useSunMovie(time: number, source: (typeof sunSources)[number]) {
-	const query = useQuery({
-		queryKey: ['sun', source, time],
-		queryFn: async () => {
-			const para = new URLSearchParams({ time: time.toString(), source }).toString();
-			const uri = `${import.meta.env.VITE_API}api/omni/sun?${para}`;
-			const res = await fetch(uri);
+export function useSunMovieQueries(times: number[], sources: (typeof sunSources)[number][]) {
+	return useQueries({
+		queries: times.flatMap((time) =>
+			sources.map((source) => ({
+				queryKey: ['sun', source, time],
+				queryFn: async () => {
+					const para = new URLSearchParams({ time: time.toString(), source }).toString();
+					const uri = `${import.meta.env.VITE_API}api/omni/sun?${para}`;
+					const res = await fetch(uri);
 
-			if (res.status === 404) return null;
-			if (!res.ok) throw new Error(`Failed to load: ${uri}`);
+					if (res.status === 404) return null;
+					if (!res.ok) throw new Error(`Failed to load: ${uri}`);
 
-			const buffer = await res.arrayBuffer();
-			const timestamps = parseTimestamps(buffer); // your parser function
-			if (!timestamps) throw new Error(`Failed to parse timestamps: ${source} ${time}`);
+					const buffer = await res.arrayBuffer();
+					const timestamps = parseTimestamps(buffer);
+					if (!timestamps) throw new Error(`Failed to parse timestamps: ${source} ${time}`);
 
-			const blob = new Blob([buffer], { type: 'video/mp4' });
-			return { blob, timestamps };
-		},
-		staleTime: Infinity,
-		gcTime: 1000 * 60 * 3,
-		retry: false,
+					const blob = new Blob([buffer], { type: 'video/mp4' });
+					return { blob, timestamps };
+				},
+				staleTime: Infinity,
+				gcTime: 1000 * 60 * 3,
+				retry: 1,
+			})),
+		),
 	});
+}
+
+export function useSunMovie(time: number, source: (typeof sunSources)[number]) {
+	const query = useSunMovieQueries([time], [source])[0];
 
 	const videoUrl = useMemo(() => {
 		if (!query.data?.blob) return null;

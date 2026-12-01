@@ -8,7 +8,7 @@ os.environ["OMP_THREAD_LIMIT"] = "1"
 TS_PATTERN = re.compile(r"(\d{4}).(\d{2}).(\d{2}).*(\d{2}).(\d{2}).(\d{2})")
 
 process_pool = ProcessPoolExecutor(max_workers=10)
-atexit.register(process_pool.shutdown, wait=False)
+# atexit.register(process_pool.shutdown, wait=False)
 
 def _ocr_worker(roi_gray: np.ndarray, source: str) -> int | None:
 	upscaled = cv2.resize(roi_gray, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)

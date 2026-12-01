@@ -6,6 +6,7 @@ import type { Interval } from '../../plots/common/types';
 import { useCompoundTable } from './query';
 import { equalValues, useEventsSettings } from './util';
 import { getSourceLink } from './sourceActions';
+import { persist } from 'zustand/middleware';
 
 export type SolarEventInfo = {
 	time: number;
@@ -18,7 +19,7 @@ export type SolarEventInfo = {
 
 const defaultState = {
 	cursor: null as number | null,
-	speed: 1,
+	speed: 10,
 	cmeExpectedView: null as Interval | null,
 	eventView: null as Interval | null,
 	event: null as SolarEventInfo | null,
@@ -29,10 +30,23 @@ const defaultState = {
 type Store = typeof defaultState;
 
 export const useSolarStore = create<Store>()(
-	immer(() => ({
-		...defaultState,
-	})),
+	immer(
+		persist(
+			() => ({
+				...defaultState,
+			}),
+			{
+				name: 'feid:solarState',
+				partialize: ({ speed }) => ({ speed }),
+			},
+		),
+	),
 );
+
+export const setSpeed = (spd: number | null) =>
+	useSolarStore.setState((state) => {
+		state.speed = spd ?? 1;
+	});
 
 export const useSolarState: () => typeof useSolarStore = () => {
 	const cursor = useEventsDebounced('cursor', 1000);
@@ -87,7 +101,7 @@ export const useSolarState: () => typeof useSolarStore = () => {
 				end: Math.floor((event?.time ?? 0) / 3600 + plotOffsetSolar[1]) * 3600,
 			};
 			// TODO: cme expected time
-			const cmeExpectedTime = Math.floor((feidTime.getTime() ?? 0) / 36e5) * 3600 - 3 * 86400;
+			const cmeExpectedTime = Math.floor((feidTime.getTime() ?? 0) / 36e5) * 3600 - 4 * 86400;
 			const cmeExpectedView = { start: cmeExpectedTime - 86400, end: cmeExpectedTime + 86400 };
 
 			useSolarStore.setState((state) => {
