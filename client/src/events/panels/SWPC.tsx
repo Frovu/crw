@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logError, logSuccess } from '../../app/app';
 import { LayoutContext } from '../../app/layout';
 import { useFeidCursor } from '../core/eventsState';
-import { useSolarPlot } from '../core/plot';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 

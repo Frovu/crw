@@ -1,5 +1,4 @@
 import { usePlot, type FlareOnset } from '../../events/core/plot';
-import { useSolarPlot } from '../../events/core/plot';
 import { serializeCoords } from '../../events/core/sourceActions';
 import type { EventsPanel } from '../../events/core/util';
 import type { ContextMenuProps } from '../../app/layout';

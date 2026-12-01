@@ -1,6 +1,6 @@
 import { type ContextMenuProps } from '../../app/layout';
 import { Checkbox } from '../../components/Checkbox';
-import { usePlot, useSolarPlot } from '../../events/core/plot';
+import { usePlot } from '../../events/core/plot';
 import type { EventsPanel } from '../../events/core/util';
 import { basicDataQuery } from '../common/basicPlot';
 import BasicPlot from '../common/BasicPlot';

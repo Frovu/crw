@@ -44,6 +44,7 @@ import { HolesTable } from './tables/HolesSrc';
 import CrowController from '../crow/core/CrowController';
 import { RSMHourPlot } from '../crow/rsm/RSMHourPlot';
 import { CorrelationCrow } from '../plots/stat/CorrelateCrow';
+import { SolarTimeline } from './panels/SolarTimeline';
 
 const panels: EventsPanel<any>[] = [
 	GSMPlot,
@@ -62,6 +63,7 @@ const panels: EventsPanel<any>[] = [
 	CMEHeightPlot,
 	XraysPlot,
 	RSMHourPlot,
+	SolarTimeline,
 	SunView,
 	ENLILView,
 	SFTFlare,
@@ -156,7 +158,7 @@ const eventsPanels = Object.fromEntries(
 			Panel: () => <PanelWrapper panel={p as any} />,
 			Menu: (props: ContextMenuProps<any>) => <MenuWrapper panel={p as any} {...props} />,
 			Icon:
-				p.name.includes('View') && !p.isPlot
+				p.name === 'Sun View' || p.name === 'Solar Timeline'
 					? Sun
 					: p.isSolar
 						? ChartSpline

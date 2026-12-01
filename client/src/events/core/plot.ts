@@ -1,10 +1,9 @@
 import { useContext, useEffect, useMemo } from 'react';
 import { useEventsSettings } from './util';
 import { LayoutContext, useNodeExists, type LayoutContextType, type NodeParams } from '../../app/layout';
-import { useEventsDebounced, useEventsState, useFeidCursor, useSelectedSource } from './eventsState';
+import { useEventsDebounced, useEventsState } from './eventsState';
 import { useTable } from './editableTables';
 import { useFeidSample } from './feid';
-import { useCompoundTable } from './query';
 import type { EruptiveEvent } from './sourceActions';
 import type { BasicPlotParams } from '../../plots/common/types';
 import { useCrowWindowDebounced, useRealtimeWindow } from '../../crow/core/crowSettings';
@@ -127,47 +126,3 @@ export function usePlot<T = unknown>(): NodeParams<BasicPlotParams & T> {
 		};
 	}, [settings, plotContext, layout?.params]);
 }
-
-export function useSolarPlot() {
-	const cursor = useEventsDebounced('cursor', 1500);
-	const { start: feidTime } = useFeidCursor(true);
-	const plotOffsetSolar = useEventsSettings((st) => st.plotOffsetSolar);
-	const erupt = useSelectedSource('sources_erupt', true);
-	const flr = useCompoundTable('flare', true);
-	const cme = useCompoundTable('cme', true);
-
-	return useMemo(() => {
-		const focusTime =
-			(cursor?.entity === 'flare'
-				? flr?.entry(flr.data[cursor.row]).start_time
-				: cursor?.entity === 'cme'
-					? cme?.entry(cme.data[cursor.row]).time
-					: (erupt?.flr_start ?? erupt?.cme_time)) ?? new Date((feidTime.getTime() ?? 0) - 3 * 864e5);
-		const [start, end] = plotOffsetSolar.map((o) => Math.floor(focusTime.getTime() / 36e5 + o) * 3600);
-		const interval = { start, end };
-
-		const flrTidx = flr?.columns.findIndex((col) => col.sql_name === 'start_time');
-		const flrStart = (row: any) => row[flrTidx!].getTime() / 1e3;
-		const flares = flr?.data.filter((row) => start <= flrStart(row) && flrStart(row) <= end).map((row) => flr.entry(row));
-
-		const flrs = new Map();
-		for (const flare of flares ?? []) {
-			const { start_time: time, src } = flare;
-			const k = (time as any).getTime();
-			const old = flrs.get(k);
-			flrs.set(k, {
-				sources: [...(old?.sources ?? []), src],
-				flare: old?.flare ?? flare,
-				time,
-			});
-		}
-
-		return {
-			focusTime,
-			interval,
-			flares: Array.from(flrs.values()) as FlareOnset[],
-		};
-	}, [cme, flr, erupt, cursor, feidTime, plotOffsetSolar]);
-}
-
-export function usePlotContextValue() {}

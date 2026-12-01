@@ -220,10 +220,10 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 	const { items, tree } = useLayout();
 	const windows = useLayoutsStore((st) => st.windows);
 	const id = argId ?? detail?.nodeId;
-	const window = detail?.window;
 
 	if (!id) return null;
 
+	const window = detail?.window && windows[id].params;
 	const item = items[id];
 	const type = (window ? window.type : item?.type) ?? null;
 	const panel: Panel<object> | undefined = panels[type ?? ''];
@@ -264,7 +264,7 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 			{window && panel?.Menu && (
 				<panel.Menu
 					{...{
-						params: windows[id!].params,
+						params,
 						setParams: (para) => setWindowParams(id, para),
 						set: (key, val) => setWindowParams(id, { [key]: val }),
 						Checkbox: cb,

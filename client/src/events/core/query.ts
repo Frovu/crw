@@ -57,7 +57,7 @@ async function fetchTable(entity: keyof Tables, chlog?: boolean) {
 }
 
 export function useCompoundTable<T extends keyof typeof compoundTables>(which: T, soft = false) {
-	return useQuery({
+	const query = useQuery({
 		enabled: !soft,
 		queryKey: ['compoundTable', which],
 		staleTime: Infinity,
@@ -95,7 +95,8 @@ export function useCompoundTable<T extends keyof typeof compoundTables>(which: T
 			};
 		},
 		throwOnError: true,
-	}).data;
+	});
+	return query.data && { ...query.data, query };
 }
 
 export function useTableDataQuery(tbl: keyof Tables, soft = false) {
