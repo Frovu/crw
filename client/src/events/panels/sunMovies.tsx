@@ -1,7 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
 import type { sunSources } from '../../api';
-import { useMemo, useEffect } from 'react';
-import { logError } from '../../app/app';
 
 function parseTimestamps(buffer: ArrayBuffer) {
 	const bytes = new Uint8Array(buffer);
@@ -48,7 +46,13 @@ export function useSunMovieQueries(times: (number | null)[], sources: (typeof su
 					if (!timestamps) throw new Error(`Failed to parse timestamps: ${source} ${time}`);
 
 					const blob = new Blob([buffer], { type: 'video/mp4' });
-					return { blob, timestamps };
+					const blobUrl = URL.createObjectURL(blob);
+
+					const video = document.createElement('video');
+					video.src = blobUrl;
+					video.playsInline = true;
+					video.preload = 'auto';
+					return { blobUrl, video, timestamps };
 				},
 				staleTime: Infinity,
 				gcTime: 1000 * 60 * 3,
@@ -56,29 +60,4 @@ export function useSunMovieQueries(times: (number | null)[], sources: (typeof su
 			})),
 		),
 	});
-}
-
-export function useSunMovie(time: number | null, source: (typeof sunSources)[number]) {
-	const query = useSunMovieQueries([time], [source])[0];
-
-	const videoUrl = useMemo(() => {
-		if (!query.data?.blob) return null;
-		return URL.createObjectURL(query.data.blob);
-	}, [query.data]);
-
-	// useEffect(() => {
-	// 	if (!videoUrl) return;
-	// 	return () => URL.revokeObjectURL(videoUrl);
-	// }, [videoUrl]);
-
-	useEffect(() => {
-		if (query.error) logError(query.error.toString());
-	}, [query.error]);
-
-	return {
-		videoUrl,
-		timestamps: query.data?.timestamps ?? null,
-		isLoading: query.isLoading,
-		error: query.error,
-	};
 }

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import '../styles/index.css';
 import 'uplot/dist/uPlot.min.css';
@@ -29,7 +29,23 @@ import { Confirmation } from '../components/Confirmation';
 import ManualView from './Manual';
 import RealtimeApp from '../crow/RealtimeApp';
 
-const theQueryClient = new QueryClient();
+const queryCache = new QueryCache();
+
+queryCache.subscribe((event) => {
+	if (event.type === 'removed') {
+		if (!event.query.queryKey.includes('sun') || !event.query.state.data) return;
+		const { video, blobUrl } = event.query.state.data as { video: HTMLVideoElement; blobUrl: string };
+
+		video.pause();
+		video.removeAttribute('src');
+		video.load(); // Releases hardware decoder & buffered frames
+		URL.revokeObjectURL(blobUrl);
+	}
+});
+
+const theQueryClient = new QueryClient({
+	queryCache,
+});
 
 // Tanstack Query dev tools
 // This code is only for TypeScript
