@@ -52,13 +52,14 @@ export const initSolarCursor = (state: Store) => {
 	if (cursor < start || cursor > end) {
 		cursor = start;
 	}
+	const spd = state.speed;
 
 	cursorInterv = setInterval(() => {
-		cursor += 300;
+		cursor += spd * 20;
 		if (cursor > end) {
 			cursor = start;
 		}
-	}, 1000 / state.speed);
+	}, 20);
 };
 
 export const getSolarCursor = () => cursor;

@@ -4,7 +4,8 @@ import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '..
 import type { EventsPanel } from '../core/util';
 import { useSunMovieQueries } from './sunMovies';
 import { useContext, useEffect, useRef } from 'react';
-import { getSolarCursor, useSolarState } from '../core/solar';
+import { getSolarCursor, useSolarState, useSolarStore } from '../core/solar';
+import { clamp } from '../../util';
 
 type Params = {
 	sunSource: (typeof sunSources)[number];
@@ -30,20 +31,46 @@ function Menu({ params: { sunSource }, set }: ContextMenuProps<Params>) {
 	);
 }
 
+const closestFrameIdx = (cursor: number, timestamps: (number | null)[]) => {
+	const firstTimestamp = timestamps.find((t) => t != null);
+	if (firstTimestamp == null || cursor < firstTimestamp) return 0;
+	let idx = timestamps.findIndex((t) => t && cursor < t);
+	if (idx < 0) idx = timestamps.findLastIndex((t) => t != null);
+	else if (timestamps[idx + 1] && cursor - timestamps[idx]! > timestamps[idx + 1]! - cursor) idx = idx + 1;
+	return idx;
+};
+
+const LOOK_WINDOW = 5;
+const cadenceLookAhaed = (timestamps: (number | null)[], idx: number) => {
+	if (idx >= timestamps.length - LOOK_WINDOW) return null;
+	let acc = 0;
+	let cnt = 0;
+	for (let i = idx; i < idx + LOOK_WINDOW - 1; ++i) {
+		if (timestamps[i + 1] == null || timestamps[i]) continue;
+
+		const diff = timestamps[i + 1]! - timestamps[i]!;
+		if (cnt === 0 ? diff > 60 * 30 : diff > (acc / cnt) * 2) continue;
+		if (cnt === 0 ? diff < 60 : diff < acc / cnt / 2) continue;
+		acc += diff;
+		cnt += 1;
+	}
+	return cnt === 0 ? null : acc / cnt;
+};
+
 export function Panel() {
 	const {
 		params: { sunSource },
 	} = useContext(LayoutContext)! as LayoutContextType<Params>;
 	const view = useSolarState()((st) => st.view);
 	const containerRef = useRef<HTMLDivElement>(null);
+	const gapMsgRef = useRef<HTMLDivElement>(null);
 
-	// FIXME:
-	const days = view ? [...Array((view.end - view.start) / 86400 + 1).keys()].map((i) => view.start + i * 86400) : [null];
+	const day0 = view && Math.floor(view.start / 86400) * 86400;
+	const days = view ? [...Array(Math.ceil((view.end - day0!) / 86400)).keys()].map((i) => day0! + i * 86400) : [null];
 	const queries = useSunMovieQueries(days, [sunSource]);
 	const isReady = queries.every((q) => !q.isLoading);
 
 	useEffect(() => {
-		console.log('mnt');
 		const container = containerRef.current;
 		if (!container || !isReady) return;
 		container.replaceChildren();
@@ -56,51 +83,89 @@ export function Panel() {
 		const videos = queries.map((q) => q.data?.video);
 		if (!isReady || !view || !videos.find((v) => v)) return;
 
-		let curVisible = 0;
-		let curIdx = 0;
+		const storedCadence = videos.map(() => 300);
+		let curVisible = -1;
 		const switchVideo = (idx: number) => {
-			videos[curVisible]!.style.opacity = '0';
-			videos[curVisible]!.currentTime = 0;
-			videos[curVisible]!.pause();
+			if (curVisible === idx) return;
+			for (const [i, video] of videos.entries()) {
+				if (!video || i === idx) continue;
+				video.style.opacity = '0';
+				video.pause();
+				video.currentTime = 0;
+			}
 			videos[idx]!.style.opacity = '1';
-			videos[idx]!.play();
-			videos[idx]!.playbackRate = 0.5;
-
+			if (!videos[idx]?.ended) videos[idx]!.play();
 			curVisible = idx;
 		};
 		switchVideo(0);
 
-		const tick = () => {
-			const cursor = getSolarCursor();
-			const dayIdx = Math.floor(cursor / 86400) - Math.floor(view.start / 86400);
-			if (queries[dayIdx]?.data) {
-				const video = videos[dayIdx]!;
-				if (!video.seeking && !isNaN(video.duration)) {
-					const timestamps = queries[dayIdx].data.timestamps;
-					const frameLen = video.duration / timestamps.length;
-					let idx = timestamps.findIndex((t) => t && cursor < t);
-					if (idx < 0) idx = timestamps.length - 1;
-					else if (timestamps[idx + 1] && cursor - timestamps[idx]! > timestamps[idx + 1]! - cursor) idx = idx + 1;
-
-					if (curIdx !== idx) video.currentTime = idx * frameLen;
-					curIdx = idx;
-				}
-
-				if (curVisible != dayIdx) switchVideo(dayIdx);
+		let gapMessage = false;
+		const showGapMessage = (show: boolean, dayIdx: number) => {
+			if (gapMsgRef.current && show !== gapMessage) {
+				gapMsgRef.current.style.opacity = show ? '1' : '0';
+				gapMessage = show;
 			}
-
-			frame = setTimeout(tick, 300);
+			if (videos[dayIdx]) {
+				if (show && !videos[dayIdx].paused) videos[dayIdx].pause();
+				if (!show && videos[dayIdx].paused && !videos[dayIdx].ended) videos[dayIdx].play();
+			}
 		};
 
-		let frame = setTimeout(tick, 300);
-		return () => clearTimeout(frame);
-	}, [queries, isReady, view]);
+		const sync = () => {
+			const cursor = getSolarCursor();
+			const dayIdx = Math.floor((cursor - day0!) / 86400);
+
+			if (!queries[dayIdx]?.data) {
+				return showGapMessage(true, dayIdx);
+			}
+			switchVideo(dayIdx);
+			showGapMessage(false, dayIdx);
+
+			const timestamps = queries[dayIdx].data.timestamps;
+			const targetFrameIdx = closestFrameIdx(cursor, timestamps);
+			const closestTimestamp = timestamps[targetFrameIdx];
+
+			if (Math.abs((closestTimestamp ?? Infinity) - cursor) > 60 * 30) {
+				showGapMessage(true, dayIdx);
+			}
+
+			const video = videos[dayIdx]!;
+			if (video.seeking || isNaN(video.duration)) return;
+			const frameLen = video.duration / timestamps.length;
+			const targetTime = targetFrameIdx * frameLen;
+
+			const timeLag = video.currentTime - targetTime;
+
+			const { speed } = useSolarStore.getState();
+			const cadence = cadenceLookAhaed(timestamps, targetFrameIdx) ?? storedCadence[dayIdx];
+			const targetRate = ((speed * 1000) / cadence) * frameLen;
+			storedCadence[dayIdx] = cadence;
+
+			if (Math.abs(timeLag) > frameLen * 20) {
+				console.log('timelag =', Math.floor(timeLag * 10) / 10, Math.floor(timeLag / frameLen), 'seeking');
+				video.currentTime = targetTime;
+			}
+
+			console.log(cadence, targetRate, video.playbackRate);
+			if (Math.abs(targetRate - video.playbackRate) > 0.065) {
+				console.log('setting rate =', targetRate, 'diff =', Math.abs(targetRate - video.playbackRate));
+				video.playbackRate = clamp(targetRate, 0.0625, 16);
+			}
+		};
+
+		const interval = setInterval(sync, 100);
+		return () => clearInterval(interval);
+	}, [queries, isReady, view, day0]);
 
 	return (
-		<div ref={containerRef} className="[&>video]:absolute [&>video]:inset-[1px] [&>video]:size-[calc(100%-2px)]">
-			{!isReady && <div className="center">LOADING..</div>}
+		<>
+			<div ref={containerRef} className="[&>video]:absolute [&>video]:inset-[1px] [&>video]:size-[calc(100%-2px)]" />
+			{!isReady && <div className="center text-dark">LOADING...</div>}
 			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
-		</div>
+			<div ref={gapMsgRef} className="center bg-bg/50 opacity-0">
+				DATA GAP
+			</div>
+		</>
 	);
 }
 
