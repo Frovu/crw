@@ -40,13 +40,13 @@ const closestFrameIdx = (cursor: number, timestamps: (number | null)[]) => {
 	return idx;
 };
 
-const LOOK_WINDOW = 5;
+const LOOK_WINDOW = 20;
 const cadenceLookAhaed = (timestamps: (number | null)[], idx: number) => {
 	if (idx >= timestamps.length - LOOK_WINDOW) return null;
 	let acc = 0;
 	let cnt = 0;
 	for (let i = idx; i < idx + LOOK_WINDOW - 1; ++i) {
-		if (timestamps[i + 1] == null || timestamps[i]) continue;
+		if (timestamps[i + 1] == null || timestamps[i] == null) continue;
 
 		const diff = timestamps[i + 1]! - timestamps[i]!;
 		if (cnt === 0 ? diff > 60 * 30 : diff > (acc / cnt) * 2) continue;
@@ -125,35 +125,34 @@ export function Panel() {
 			const targetFrameIdx = closestFrameIdx(cursor, timestamps);
 			const closestTimestamp = timestamps[targetFrameIdx];
 
-			if (Math.abs((closestTimestamp ?? Infinity) - cursor) > 60 * 30) {
-				showGapMessage(true, dayIdx);
-			}
+			const isGap = Math.abs((closestTimestamp ?? Infinity) - cursor) > 60 * 30;
+			if (isGap) showGapMessage(true, dayIdx);
 
 			const video = videos[dayIdx]!;
 			if (video.seeking || isNaN(video.duration)) return;
 			const frameLen = video.duration / timestamps.length;
 			const targetTime = targetFrameIdx * frameLen;
 
-			const timeLag = video.currentTime - targetTime;
+			const timeLag = targetTime - video.currentTime;
 
 			const { speed } = useSolarStore.getState();
 			const cadence = cadenceLookAhaed(timestamps, targetFrameIdx) ?? storedCadence[dayIdx];
 			const targetRate = ((speed * 1000) / cadence) * frameLen;
 			storedCadence[dayIdx] = cadence;
 
-			if (Math.abs(timeLag) > frameLen * 20) {
+			if (Math.abs(timeLag) > frameLen * 10 || isGap) {
 				console.log('timelag =', Math.floor(timeLag * 10) / 10, Math.floor(timeLag / frameLen), 'seeking');
 				video.currentTime = targetTime;
-			}
-
-			console.log(cadence, targetRate, video.playbackRate);
-			if (Math.abs(targetRate - video.playbackRate) > 0.065) {
-				console.log('setting rate =', targetRate, 'diff =', Math.abs(targetRate - video.playbackRate));
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
+			} else {
+				const rate = clamp(targetRate + timeLag, 0.0625, 16);
+				if (Math.abs(rate - video.playbackRate) > 0.01) {
+					video.playbackRate = rate;
+				}
 			}
 		};
 
-		const interval = setInterval(sync, 100);
+		const interval = setInterval(sync, 50);
 		return () => clearInterval(interval);
 	}, [queries, isReady, view, day0]);
 
