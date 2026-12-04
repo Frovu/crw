@@ -19,6 +19,7 @@ export type SolarEventInfo = {
 
 const defaultState = {
 	speed: 10,
+	userSpeed: 10,
 	cmeExpectedView: null as Interval | null,
 	eventView: null as Interval | null,
 	event: null as SolarEventInfo | null,
@@ -39,7 +40,7 @@ export const useSolarStore = create<Store>()(
 			}),
 			{
 				name: 'feid:solarState',
-				partialize: ({ speed }) => ({ speed }),
+				partialize: ({ userSpeed }) => ({ userSpeed }),
 			},
 		),
 	),
@@ -69,7 +70,13 @@ export const setSolarCursor = (val: number) => {
 
 export const setSpeed = (spd: number | null) =>
 	useSolarStore.setState((state) => {
-		state.speed = spd ?? 1;
+		state.speed = spd ?? state.userSpeed ?? 10;
+		initSolarCursor(state);
+	});
+
+export const setUserSpeed = (spd: number | null) =>
+	useSolarStore.setState((state) => {
+		state.speed = state.userSpeed = spd ?? state.speed;
 		initSolarCursor(state);
 	});
 

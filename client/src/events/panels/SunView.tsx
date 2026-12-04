@@ -2,7 +2,7 @@ import { sunSources } from '../../api';
 import { SimpleSelect } from '../../components/Select';
 import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
 import type { EventsPanel } from '../core/util';
-import { useSunMovieQueries } from './sunMovies';
+import { cadenceLookAhaed, closestFrameIdx, useSunMovieQueries } from './sunMovies';
 import { useContext, useEffect, useRef } from 'react';
 import { getSolarCursor, useSolarState, useSolarStore } from '../core/solar';
 import { clamp } from '../../util';
@@ -30,32 +30,6 @@ function Menu({ params: { sunSource }, set }: ContextMenuProps<Params>) {
 		</>
 	);
 }
-
-const closestFrameIdx = (cursor: number, timestamps: (number | null)[]) => {
-	const firstTimestamp = timestamps.find((t) => t != null);
-	if (firstTimestamp == null || cursor < firstTimestamp) return 0;
-	let idx = timestamps.findIndex((t) => t && cursor < t);
-	if (idx < 0) idx = timestamps.findLastIndex((t) => t != null);
-	else if (timestamps[idx + 1] && cursor - timestamps[idx]! > timestamps[idx + 1]! - cursor) idx = idx + 1;
-	return idx;
-};
-
-const LOOK_WINDOW = 20;
-const cadenceLookAhaed = (timestamps: (number | null)[], idx: number) => {
-	if (idx >= timestamps.length - LOOK_WINDOW) return null;
-	let acc = 0;
-	let cnt = 0;
-	for (let i = idx; i < idx + LOOK_WINDOW - 1; ++i) {
-		if (timestamps[i + 1] == null || timestamps[i] == null) continue;
-
-		const diff = timestamps[i + 1]! - timestamps[i]!;
-		if (cnt === 0 ? diff > 60 * 30 : diff > (acc / cnt) * 2) continue;
-		if (cnt === 0 ? diff < 60 : diff < acc / cnt / 2) continue;
-		acc += diff;
-		cnt += 1;
-	}
-	return cnt === 0 ? null : acc / cnt;
-};
 
 export function Panel() {
 	const {
@@ -150,8 +124,16 @@ export function Panel() {
 			const targetRate = ((speed * 1000) / cadence) * frameLen;
 			storedCadence[dayIdx] = cadence;
 
-			if (Math.abs(timeLag) > frameLen * 10 || isGap) {
-				console.log('timelag =', Math.floor(timeLag * 10) / 10, Math.floor(timeLag / frameLen), 'seeking');
+			if (speed === 0 && !video.paused) video.pause();
+
+			if (Math.abs(timeLag) > (speed === 0 ? 0 : frameLen * (speed / 3 + 5)) || isGap) {
+				console.log(
+					'timelag =',
+					Math.floor(timeLag * 10) / 10,
+					Math.floor(timeLag / frameLen),
+					'seeking',
+					new Date(cursor * 1e3).toISOString(),
+				);
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
 			} else {
@@ -159,6 +141,11 @@ export function Panel() {
 				if (Math.abs(rate - video.playbackRate) > 0.01) {
 					video.playbackRate = rate;
 				}
+			}
+
+			const msUntilEnd = ((video.duration - video.currentTime) / video.playbackRate) * 1000;
+			if (msUntilEnd < 50) {
+				setTimeout(sync, msUntilEnd + 10);
 			}
 		};
 

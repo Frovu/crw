@@ -1,6 +1,32 @@
 import { useQueries } from '@tanstack/react-query';
 import type { sunSources } from '../../api';
 
+export const closestFrameIdx = (cursor: number, timestamps: (number | null)[]) => {
+	const firstTimestamp = timestamps.find((t) => t != null);
+	if (firstTimestamp == null || cursor < firstTimestamp) return 0;
+	let idx = timestamps.findIndex((t) => t && cursor < t);
+	if (idx < 0) idx = timestamps.findLastIndex((t) => t != null);
+	else if (timestamps[idx + 1] && cursor - timestamps[idx]! > timestamps[idx + 1]! - cursor) idx = idx + 1;
+	return idx;
+};
+
+const LOOK_WINDOW = 20;
+export const cadenceLookAhaed = (timestamps: (number | null)[], idx: number) => {
+	if (idx >= timestamps.length - LOOK_WINDOW) return null;
+	let acc = 0;
+	let cnt = 0;
+	for (let i = idx; i < idx + LOOK_WINDOW - 1; ++i) {
+		if (timestamps[i + 1] == null || timestamps[i] == null) continue;
+
+		const diff = timestamps[i + 1]! - timestamps[i]!;
+		if (cnt === 0 ? diff > 60 * 30 : diff > (acc / cnt) * 2) continue;
+		if (cnt === 0 ? diff < 60 : diff < acc / cnt / 2) continue;
+		acc += diff;
+		cnt += 1;
+	}
+	return cnt === 0 ? null : acc / cnt;
+};
+
 function parseTimestamps(buffer: ArrayBuffer) {
 	const bytes = new Uint8Array(buffer);
 	const view = new DataView(buffer);

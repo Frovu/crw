@@ -4,11 +4,21 @@ import { NumberInput } from '../../components/Input';
 import { useCrowWindowDebounced } from '../../crow/core/crowSettings';
 import { font } from '../../plots/common/plotUtil';
 import { useFeidCursor } from '../core/eventsState';
-import { getSolarCursor, setSolarCursor, setSpeed, setUserView, useSolarState, useSolarStore } from '../core/solar';
+import {
+	getSolarCursor,
+	setSolarCursor,
+	setSpeed,
+	setUserSpeed,
+	setUserView,
+	useSolarState,
+	useSolarStore,
+} from '../core/solar';
 import type { EventsPanel } from '../core/util';
 import { useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useSunMovieQueries } from './sunMovies';
 import { useEventListener } from '../../util';
+import { Button } from '../../components/Button';
+import { FastForward, Pause, Play, StepBack, StepForward } from 'lucide-react';
 
 const defaultParams: Params = {
 	showCmes: true,
@@ -30,7 +40,7 @@ export function Panel() {
 	const crowMode = useNodeExists('Crow Controls');
 	const crowWindow = useCrowWindowDebounced();
 	const { start: feidTime } = useFeidCursor();
-	const { speed, view, eventView, userView, cmeExpectedView } = useSolarState()();
+	const { speed, userSpeed, view, eventView, userView, cmeExpectedView } = useSolarState()();
 	const [userCursor, setCursor] = useState<{ time: number; drag: number | null } | null>(null);
 
 	const cursorRef = useRef<HTMLDivElement>(null);
@@ -131,7 +141,20 @@ export function Panel() {
 			ctx.strokeRect(x0, 1, x1 - x0, h - footerH - 2);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [size, start, end, cmeExpectedView, view, userView, eventView, JSON.stringify(days), JSON.stringify(colors)]);
+	}, [
+		size.width,
+		size.height,
+		start,
+		end,
+		cmeExpectedView,
+		view,
+		userView,
+		eventView,
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		JSON.stringify(days),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		JSON.stringify(colors),
+	]);
 
 	return (
 		<div className="flex flex-col relative">
@@ -144,7 +167,7 @@ export function Panel() {
 					const time = mouseTime(e);
 					const start = Math.min(userCursor.drag, time);
 					const end = Math.max(userCursor.drag, time);
-					if (end - start < 3600) {
+					if (end - start < 3600 * 3) {
 						setSolarCursor(time);
 					} else {
 						setUserView({ start, end });
@@ -189,7 +212,30 @@ export function Panel() {
 				)}
 				<div>
 					spd:{' '}
-					<NumberInput className="w-14 h-4.5" type="number" value={speed} min={1} max={100} onChange={setSpeed} />
+					<NumberInput
+						disabled={userSpeed !== speed}
+						className="w-14 h-4.5"
+						type="number"
+						value={speed}
+						min={1}
+						max={100}
+						onChange={setUserSpeed}
+					/>
+				</div>
+				<div className="grow" />
+				<div className="flex text-dark [&>*]:px-1.5">
+					<Button disabled={speed !== 0} onClick={() => setSolarCursor(getSolarCursor() - 300)}>
+						<StepBack size={18} strokeWidth={1.5} />
+					</Button>
+					<Button onClick={() => setSpeed(speed === 0 ? userSpeed : 0)}>
+						{speed === 0 ? <Play size={18} strokeWidth={1.5} /> : <Pause size={18} strokeWidth={1.5} />}
+					</Button>
+					<Button disabled={speed !== 0} onClick={() => setSolarCursor(getSolarCursor() + 300)}>
+						<StepForward size={18} strokeWidth={1.5} />
+					</Button>
+					<Button onMouseDown={() => setSpeed(Math.min(100, userSpeed * 3))} onMouseUp={() => setSpeed(userSpeed)}>
+						<FastForward size={18} strokeWidth={1.5} />
+					</Button>
 				</div>
 			</div>
 		</div>
