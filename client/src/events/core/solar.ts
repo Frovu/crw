@@ -63,6 +63,9 @@ export const initSolarCursor = (state: Store) => {
 };
 
 export const getSolarCursor = () => cursor;
+export const setSolarCursor = (val: number) => {
+	cursor = val;
+};
 
 export const setSpeed = (spd: number | null) =>
 	useSolarStore.setState((state) => {
@@ -72,7 +75,6 @@ export const setSpeed = (spd: number | null) =>
 
 export const setUserView = (view: Interval | null) =>
 	useSolarStore.setState((state) => {
-		if (view && view.end - view.start < 3600) return;
 		state.userView = view;
 		state.view = view ?? state.eventView ?? state.cmeExpectedView;
 		initSolarCursor(state);

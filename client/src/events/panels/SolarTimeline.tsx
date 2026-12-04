@@ -4,7 +4,7 @@ import { NumberInput } from '../../components/Input';
 import { useCrowWindowDebounced } from '../../crow/core/crowSettings';
 import { font } from '../../plots/common/plotUtil';
 import { useFeidCursor } from '../core/eventsState';
-import { getSolarCursor, setSpeed, setUserView, useSolarState, useSolarStore } from '../core/solar';
+import { getSolarCursor, setSolarCursor, setSpeed, setUserView, useSolarState, useSolarStore } from '../core/solar';
 import type { EventsPanel } from '../core/util';
 import { useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useSunMovieQueries } from './sunMovies';
@@ -108,7 +108,7 @@ export function Panel() {
 		for (const [i, day] of days.entries()) {
 			ctx.fillStyle = color(colors[i]);
 			const date = new Date(day * 1e3).getUTCDate().toString().padStart(2, '00');
-			ctx.fillText(date, x(day), h - footerH);
+			ctx.fillText(date, x(day), h - footerH + 1);
 		}
 
 		for (const [vw, clr, op] of [
@@ -144,7 +144,11 @@ export function Panel() {
 					const time = mouseTime(e);
 					const start = Math.min(userCursor.drag, time);
 					const end = Math.max(userCursor.drag, time);
-					setUserView({ start, end });
+					if (end - start < 3600) {
+						setSolarCursor(time);
+					} else {
+						setUserView({ start, end });
+					}
 					setCursor({ drag: null, time });
 				}}
 			>
@@ -178,6 +182,11 @@ export function Panel() {
 			</div>
 			<div className="flex items-center h-[24px] border bt-1 text-sm">
 				<div ref={cursorTextRef} className="text-dark px-1 text-xs w-32" />
+				{userCursor && (
+					<div className="absolute text-active bg-bg px-1 text-xs w-32">
+						{new Date(userCursor.time * 1e3).toISOString().replace('T', ' ').slice(0, 16)}
+					</div>
+				)}
 				<div>
 					spd:{' '}
 					<NumberInput className="w-14 h-4.5" type="number" value={speed} min={1} max={100} onChange={setSpeed} />
