@@ -44,6 +44,7 @@ import CrowController from '../crow/core/CrowController';
 import { RSMHourPlot } from '../crow/rsm/RSMHourPlot';
 import { CorrelationCrow } from '../plots/stat/CorrelateCrow';
 import { SolarTimeline } from './panels/SolarTimeline';
+import { CDAWSun } from './panels/CDAWSun';
 
 const panels: EventsPanel<any>[] = [
 	GSMPlot,
@@ -64,6 +65,7 @@ const panels: EventsPanel<any>[] = [
 	RSMHourPlot,
 	SolarTimeline,
 	SunView,
+	CDAWSun,
 	ENLILView,
 	SFTFlare,
 	ExportControls,

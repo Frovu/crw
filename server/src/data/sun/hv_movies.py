@@ -145,7 +145,7 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timesta
 			"unsharp=5:5:0.8:5:5:0.0"
 		),
 		SOURCE.AIA_193: (
-			'eq=contrast=1.1'
+			'eq=contrast=1.1:brightness=0.2'
 		)
 	}.get(source)
 	crf = 22 if source == SOURCE.AIA_193 else 26 if source == SOURCE.EUVI_A_195 else 24

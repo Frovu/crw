@@ -52,8 +52,6 @@ export function Panel() {
 	const footerH = 12;
 	const controlsH = 24;
 
-	console.log('render');
-
 	const days = [...Array((end - start) / 86400).keys()].map((i) => start + i * 86400);
 	const sources = [...new Set(sunViewNodes.map((item) => (item as any).sunSource ?? 'AIA_193'))];
 	const queries = useSunMovieQueries(days, sources);
@@ -67,7 +65,7 @@ export function Panel() {
 	});
 
 	const mouseTime = useCallback(
-		(e: MouseEvent<HTMLElement>) => start + (mouseX(e) / size.width) * (end - start),
+		(e: MouseEvent<HTMLElement>) => Math.round((start + (mouseX(e) / size.width) * (end - start)) / 60) * 60,
 		[size.width, end, start],
 	);
 
@@ -95,7 +93,6 @@ export function Panel() {
 	}, [size.width, start, end]);
 
 	useEffect(() => {
-		console.log('draw');
 		const canvas = canvasRef.current;
 		const ctx = canvas?.getContext('2d');
 		if (!ctx || !canvas) return;

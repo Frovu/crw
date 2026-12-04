@@ -1,19 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useRef, useState, useEffect, useMemo, type MouseEvent } from 'react';
+import { useContext, useRef, useEffect, type MouseEvent } from 'react';
 import { type ContextMenuProps, LayoutContext, type LayoutContextType, openWindow } from '../../app/layout';
 import { font } from '../../plots/common/plotUtil';
 import { apiGet, dispatchCustomEvent, prettyDate } from '../../util';
-import { getSourceLink, serializeCoords } from '../core/sourceActions';
-import { equalValues, type EventsPanel } from '../core/util';
-import { useEventsState, useFeidCursor, useSelectedSource } from '../core/eventsState';
-import { useCompoundTable } from '../core/query';
+import { serializeCoords } from '../core/sourceActions';
+import { type EventsPanel } from '../core/util';
 import { color } from '../../app/app';
-import { create } from 'zustand';
 import { NumberInput } from '../../components/Input';
 import { SimpleSelect } from '../../components/Select';
-
-const T_BEFORE = 4 * 3600;
-const T_AFTER = 6 * 3600;
+import { getSolarCursor, useSolarState } from '../core/solar';
 
 const IMG_URL = 'https://cdaw.gsfc.nasa.gov/images/';
 
@@ -38,14 +33,6 @@ const defaultParams = {
 };
 type Params = typeof defaultParams;
 
-export const useSunViewState = create<{
-	time: number;
-	setTime: (a: number) => void;
-}>()((set) => ({
-	time: 0,
-	setTime: (time) => set((s) => ({ ...s, time })),
-}));
-
 function computeSolarNumbers(time: number, size: number) {
 	const doy = ((time * 1000 - Date.UTC(new Date(time).getUTCFullYear(), 0, 0)) / 864e5) % 365.256;
 	const aphDoy = 186;
@@ -62,42 +49,25 @@ function computeSolarNumbers(time: number, size: number) {
 	return { x0, y0, rs, decl };
 }
 
-export function useSunViewParams() {
-	const flares = useCompoundTable('flare');
-	const cmes = useCompoundTable('cme');
-	const cursor = useEventsState((st) => st.cursor);
-	const erupt = useSelectedSource('sources_erupt', true);
-	const { start: feidTime } = useFeidCursor();
-
-	return useMemo(() => {}, [cmes, cursor, erupt, feidTime, flares]);
-}
-
 export function Panel() {
 	const { size: nodeSize, params, isWindow, id: nodeId } = useContext(LayoutContext)! as LayoutContextType<Params>;
-	const { src: source, slave, frameTime, cadence } = params;
-	const { time: masterTime, setTime } = useSunViewState();
+	const { src: source, cadence } = params;
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const imgRef = useRef<HTMLImageElement>(null);
 	const size = Math.min(nodeSize.width, nodeSize.height);
-	const [frame, setFrame] = useState(0);
 
-	const { time: date, lat, lon, src, ent, width, angle } = useSunViewParams();
+	const { view, event } = useSolarState()();
 
 	const isLsc = source.startsWith('LASCO');
-	const refTime = date.getTime() / 1000;
-	const start = refTime - T_BEFORE;
-	const end = refTime + T_AFTER;
-
 	const query = useQuery({
 		staleTime: Infinity,
-		queryKey: ['sdo', source, start, end, cadence],
+		queryKey: ['sdo', source, view, cadence, isLsc],
 		queryFn: async () => {
-			if (!start || !end) return [];
-			const res = await apiGet<{ timestamps: number[] }>('events/sun_images', { from: start, to: end, source });
-
-			setFrame(0);
+			if (!view) return [];
+			const res = await apiGet<{ timestamps: number[] }>('events/sun_images', { from: view.start, to: view.end, source });
 
 			return res.timestamps
-				.filter((tst, i) => i % cadence === 0 && tst >= start && tst <= end)
+				.filter((tst, i) => i % cadence === 0 && tst >= view.start && tst <= view.end)
 				.map((timestamp) => {
 					const aiadir =
 						1730408400 <= timestamp && timestamp <= 1738357200 ? 'sdo/aia_synoptic/' : 'sdo/aia_synoptic_nrt/';
@@ -135,92 +105,90 @@ export function Panel() {
 	});
 
 	useEffect(() => {
-		if (!query.data || slave) return;
-		const inter = setInterval(() => {
-			if (frame >= query.data.length) return setFrame(0);
-			setTime(query.data[frame].timestamp);
-			setFrame((f) => (f + 1 >= query.data.length ? 0 : f + 1));
-		}, frameTime);
-		return () => clearInterval(inter);
-	}, [frame, frameTime, query.data, setTime, slave]);
+		console.log(query.data);
+		if (!query.data) return;
+		const draw = () => {
+			const cursor = getSolarCursor();
 
-	useEffect(() => {
-		if (!query.data || !slave) return;
-		const foundIdx = query.data.findIndex((e) => e.timestamp > masterTime);
-		if (foundIdx < 0) setFrame(0);
-		else setFrame(foundIdx);
-	}, [masterTime, query.data, slave]);
+			const closest = query.data.findLast((ent) => ent.timestamp < cursor);
 
-	useEffect(() => {
-		const time = query.data?.[frame]?.timestamp;
-		if (!canvasRef.current) return;
-		const { PI, sin, cos } = Math;
-		const canvas = canvasRef.current;
-		canvas.width = canvas.height = size;
-		const ctx = canvasRef.current.getContext('2d')!;
-		ctx.clearRect(0, 0, size, size);
+			if (imgRef.current && closest?.loaded) imgRef.current.src = closest.url;
 
-		if (time && isLsc && angle != null && width != null) {
+			if (!canvasRef.current) return (frame = requestAnimationFrame(draw));
+			const { PI, sin, cos } = Math;
+			const canvas = canvasRef.current;
+			canvas.width = canvas.height = size;
+			const ctx = canvasRef.current.getContext('2d')!;
+			ctx.clearRect(0, 0, size, size);
+
+			if (!event) return (frame = requestAnimationFrame(draw));
+			const { lat, lon, angle, width } = event;
+
+			if (isLsc && angle != null && width != null) {
+				ctx.lineWidth = 1.5;
+				ctx.font = font(10);
+
+				ctx.strokeStyle = color('green', cursor < event.time ? 0.5 : 1);
+				ctx.fillStyle = 'white';
+				const scl = size / 512;
+				const x0 = 256.5 * scl;
+				const y0 = 243.5 * scl;
+				const rs = (source.includes('C3') ? 35 : 90) * scl;
+				const rview = (source.includes('C3') ? 265 : 400) * scl;
+				const angle0 = 270 - angle - width / 2;
+				const angle1 = 270 - angle + width / 2;
+				ctx.arc(x0, y0, rs, (angle0 / 180) * PI, (angle1 / 180) * PI);
+				ctx.stroke();
+				ctx.beginPath();
+
+				const a1 = angle - width / 2;
+				const a2 = angle + width / 2;
+
+				const lines = width === 360 ? [angle] : [a1, a2];
+
+				for (const ang of lines) {
+					const xr = x0 + rs * sin(PI + (ang / 180) * PI);
+					const yr = y0 + rs * cos(PI + (ang / 180) * PI);
+					const xb = x0 + rview * sin(PI + (ang / 180) * PI);
+					const yb = y0 + rview * cos(PI + (ang / 180) * PI);
+					ctx.moveTo(xr, yr);
+					ctx.lineTo(xb, yb);
+				}
+
+				ctx.fillText(`width=${width}`, 4, 12);
+				ctx.fillText(`angle=${angle}`, 4, 26);
+				ctx.stroke();
+			}
+			if (isLsc) return (frame = requestAnimationFrame(draw));
+
 			ctx.lineWidth = 1.5;
 			ctx.font = font(10);
-
-			ctx.strokeStyle = color('green', time < refTime ? 0.5 : 1);
+			ctx.setLineDash([8, 18]);
+			ctx.strokeStyle = color('green');
 			ctx.fillStyle = 'white';
-			const scl = size / 512;
-			const x0 = 256.5 * scl;
-			const y0 = 243.5 * scl;
-			const rs = (source.includes('C3') ? 35 : 90) * scl;
-			const rview = (source.includes('C3') ? 265 : 400) * scl;
-			const angle0 = 270 - angle - width / 2;
-			const angle1 = 270 - angle + width / 2;
-			ctx.arc(x0, y0, rs, (angle0 / 180) * PI, (angle1 / 180) * PI);
+			const { x0, y0, rs, decl } = computeSolarNumbers(cursor, size);
+			ctx.arc(x0, y0, rs, 0, 2 * PI);
 			ctx.stroke();
 			ctx.beginPath();
+			if (!lon || Math.abs(lon) < 90) ctx.setLineDash(Math.abs(cursor - event.time) < 1500 ? [6, 6] : []);
 
-			const a0 = angle;
-			const a1 = angle - width / 2;
-			const a2 = angle + width / 2;
-
-			const lines = width === 360 ? [a0] : [a1, a2];
-
-			for (const ang of lines) {
-				const xr = x0 + rs * sin(PI + (ang / 180) * PI);
-				const yr = y0 + rs * cos(PI + (ang / 180) * PI);
-				const xb = x0 + rview * sin(PI + (ang / 180) * PI);
-				const yb = y0 + rview * cos(PI + (ang / 180) * PI);
-				ctx.moveTo(xr, yr);
-				ctx.lineTo(xb, yb);
+			if (lat != null && lon != null) {
+				const sunRotation = 360 / 27.27 / 86400; // kinda
+				const rot = (cursor - event.time) * sunRotation;
+				const flat = lat + decl;
+				const flon = lon + rot;
+				const x = x0 + rs * sin((flon / 180) * PI) * cos((flat / 180) * PI);
+				const y = y0 + rs * -sin((flat / 180) * PI);
+				ctx.arc(x, y, 20, 0, 2 * PI);
+				ctx.fillText(`incl=${decl.toFixed(2)}`, 4, 12);
 			}
-
-			ctx.fillText(`width=${width}`, 4, 12);
-			ctx.fillText(`angle=${angle}`, 4, 26);
 			ctx.stroke();
-		}
 
-		if (!time || isLsc) return;
-		ctx.lineWidth = 1.5;
-		ctx.font = font(10);
-		ctx.setLineDash([8, 18]);
-		ctx.strokeStyle = color('green');
-		ctx.fillStyle = 'white';
-		const { x0, y0, rs, decl } = computeSolarNumbers(time, size);
-		ctx.arc(x0, y0, rs, 0, 2 * PI);
-		ctx.stroke();
-		ctx.beginPath();
-		if (!lon || Math.abs(lon) < 90) ctx.setLineDash(Math.abs(time - refTime) < 1500 ? [6, 6] : []);
-
-		if (lat != null && lon != null) {
-			const sunRotation = 360 / 27.27 / 86400; // kinda
-			const rot = (time - refTime) * sunRotation;
-			const flat = lat + decl;
-			const flon = lon + rot;
-			const x = x0 + rs * sin((flon / 180) * PI) * cos((flat / 180) * PI);
-			const y = y0 + rs * -sin((flat / 180) * PI);
-			ctx.arc(x, y, 20, 0, 2 * PI);
-			ctx.fillText(`incl=${decl.toFixed(2)}`, 4, 12);
-		}
-		ctx.stroke();
-	}, [frame, size, query.data, lat, lon, refTime, isLsc, angle, width, source]);
+			frame = requestAnimationFrame(draw);
+		};
+		let frame = requestAnimationFrame(draw);
+		return () => cancelAnimationFrame(frame);
+	}, [size, query.data, isLsc, source, event]);
 
 	const isLoaded = query.data && query.data.length > 0;
 
@@ -235,7 +203,7 @@ export function Panel() {
 				unique: nodeId,
 			});
 		}
-		const time = query.data?.[frame]?.timestamp;
+		const time = getSolarCursor();
 		if (!e.ctrlKey || !time) return;
 		const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
 		const { x0, y0, rs, decl } = computeSolarNumbers(time, size);
@@ -277,23 +245,14 @@ export function Panel() {
 					}}
 				>
 					<b>
-						{src ?? ''}
+						{event?.label ?? ''}
 						<br />
-						{ent ?? ''}
-						<br />
-						{lat != null && lon != null && serializeCoords({ lat, lon })}
+						{event?.lat != null && event?.lon != null && serializeCoords({ lat: event.lat, lon: event.lon })}
 					</b>
-					<br />
-					{prettyDate(refTime)}
-				</div>
-			)}
-			{isLoaded && (
-				<div style={{ position: 'absolute', color: 'white', top: isLsc ? 0 : size - 18, right: 6, fontSize: 12 }}>
-					{frame} / {query.data.length}
 				</div>
 			)}
 			<canvas ref={canvasRef} style={{ position: 'absolute', cursor: 'pointer', zIndex: 3 }} onMouseDown={onClick} />
-			{isLoaded && <img alt="" src={query.data[frame]?.url} style={{ minWidth: size, maxWidth: size }}></img>}
+			{isLoaded && <img alt="" ref={imgRef} style={{ minWidth: size, maxWidth: size }}></img>}
 		</div>
 	);
 }
@@ -337,8 +296,8 @@ function Menu({ params, setParams, Checkbox }: ContextMenuProps<Params>) {
 	);
 }
 
-export const SunView: EventsPanel<Params> = {
-	name: 'Sun View',
+export const CDAWSun: EventsPanel<Params> = {
+	name: 'CDAW Sun',
 	Menu,
 	Panel,
 	defaultParams,

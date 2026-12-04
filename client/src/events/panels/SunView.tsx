@@ -88,7 +88,6 @@ export function Panel() {
 		let gapMessage = false;
 		const showGapMessage = (show: boolean, dayIdx: number, force?: boolean) => {
 			if (gapMsgRef.current && (show !== gapMessage || force)) {
-				console.log('show', show);
 				gapMsgRef.current.style.visibility = show ? 'visible' : 'hidden';
 				gapMessage = show;
 			}

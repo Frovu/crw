@@ -6,13 +6,13 @@ import { axisDefaults, customTimeSplits, scaled, getParam, getFontSize } from '.
 import { usePlotOverlay } from './plotOverlay';
 import { ExportableUplot } from '../../events/export/ExportableUplot';
 import { sliceData } from './basicPlot';
-import { useSunViewState } from '../../events/panels/SDO';
 import { LayoutContext } from '../../app/layout';
 import { metainfoPlugin, legendPlugin, labelsPlugin } from './plugins/plugins';
 import { crowPlugin } from './plugins/crowPlugin';
 import { tooltipPlugin } from './plugins/tooltipPlugin';
 import type { BasicPlotParams, CustomAxis, CustomSeries, CustomScale, Interval } from './types';
 import { markersPaths } from './paths/markersPaths';
+import { getSolarCursor } from '../../events/core/solar';
 
 const calcSize = (panel: Size) => ({ width: panel.width - 2, height: panel.height - 2 });
 
@@ -183,7 +183,7 @@ export default function BasicPlot({
 }
 
 export function SolarPlotOverlay({ upl }: { upl: uPlot }) {
-	const { time } = useSunViewState();
+	const time = getSolarCursor();
 
 	const x = upl.valToPos(time, 'x', true);
 	const out = isNaN(x) || x < upl.bbox.left || x > upl.bbox.left + upl.bbox.width;
