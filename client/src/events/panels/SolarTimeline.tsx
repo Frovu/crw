@@ -3,35 +3,46 @@ import { LayoutContext, useFindNodes, useNodeExists, type ContextMenuProps, type
 import { NumberInput } from '../../components/Input';
 import { useCrowWindowDebounced } from '../../crow/core/crowSettings';
 import { font } from '../../plots/common/plotUtil';
-import { prettyDate } from '../../util';
 import { useFeidCursor } from '../core/eventsState';
-import { getSolarCursor, setSpeed, useSolarState, useSolarStore } from '../core/solar';
+import { getSolarCursor, setSpeed, setUserView, useSolarState, useSolarStore } from '../core/solar';
 import type { EventsPanel } from '../core/util';
-import { useContext, useEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useSunMovieQueries } from './sunMovies';
+import { useEventListener } from '../../util';
 
-type Params = {};
+const defaultParams: Params = {
+	showCmes: true,
+	showFlares: true,
+};
 
-const defaultParams: Params = {};
+type Params = typeof defaultParams;
 
 function Menu({ params, set }: ContextMenuProps<Params>) {
 	return <></>;
 }
 
+const mouseX = (e: MouseEvent<HTMLElement>) => e.clientX - (e.target as HTMLElement).parentElement!.getBoundingClientRect().x;
+
 export function Panel() {
-	const { size } = useContext(LayoutContext)! as LayoutContextType<Params>;
+	const { size: panelSize } = useContext(LayoutContext)! as LayoutContextType<Params>;
+	const size = { width: panelSize.width - 2, height: panelSize.height - 2 };
 	const sunViewNodes = useFindNodes('Sun View');
 	const crowMode = useNodeExists('Crow Controls');
 	const crowWindow = useCrowWindowDebounced();
 	const { start: feidTime } = useFeidCursor();
 	const { speed, view, eventView, userView, cmeExpectedView } = useSolarState()();
+	const [userCursor, setCursor] = useState<{ time: number; drag: number | null } | null>(null);
+
 	const cursorRef = useRef<HTMLDivElement>(null);
 	const cursorTextRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+
 	const end = crowMode ? crowWindow.end : Math.floor(feidTime.getTime() / 864e5) * 86400;
 	const start = crowMode ? crowWindow.start : end - 86400 * 7;
 	const footerH = 12;
 	const controlsH = 24;
+
+	console.log('render');
 
 	const days = [...Array((end - start) / 86400).keys()].map((i) => start + i * 86400);
 	const sources = [...new Set(sunViewNodes.map((item) => (item as any).sunSource ?? 'AIA_193'))];
@@ -44,6 +55,18 @@ export function Panel() {
 		if (errors < sources.length) return 'yellow';
 		return 'red';
 	});
+
+	const mouseTime = useCallback(
+		(e: MouseEvent<HTMLElement>) => start + (mouseX(e) / size.width) * (end - start),
+		[size.width, end, start],
+	);
+
+	useEffect(() => {
+		if (!userView) return;
+		if (start >= userView.end || end <= userView.start) setUserView(null);
+	}, [start, end, userView]);
+
+	useEventListener('escape', () => setUserView(null));
 
 	useEffect(() => {
 		const tick = () => {
@@ -77,6 +100,7 @@ export function Panel() {
 		ctx.clearRect(0, 0, w, h);
 		ctx.font = font(11);
 		ctx.textBaseline = 'top';
+		ctx.lineCap = 'square';
 		ctx.fillStyle = color('text', 0.1);
 		ctx.fillRect(0, 0, w, h - footerH);
 		ctx.fillStyle = color('white');
@@ -88,27 +112,70 @@ export function Panel() {
 		}
 
 		for (const [vw, clr, op] of [
-			[cmeExpectedView, 'green', 0.2],
-			[userView, 'blue', 0.5],
+			[cmeExpectedView, 'green', 0.15],
+			[userView, 'cyan', 0.2],
 			[eventView, 'peach', 0.5],
 		] as const) {
 			if (!vw) continue;
 			ctx.fillStyle = color(clr, op);
 			const x0 = Math.max(0, x(vw.start));
 			const x1 = Math.min(w, x(vw.end));
-			console.log(x0, w, clr, start, prettyDate(start), prettyDate(vw.start));
 			ctx.fillRect(x0, 0, x1 - x0, h - footerH);
 		}
-	}, [size, start, end, cmeExpectedView, userView, eventView, JSON.stringify(days), JSON.stringify(colors)]);
+
+		if (view) {
+			ctx.strokeStyle = color('cyan');
+			ctx.lineWidth = 1;
+			const x0 = x(view.start);
+			const x1 = x(view.end);
+			ctx.strokeRect(x0, 1, x1 - x0, h - footerH - 2);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [size, start, end, cmeExpectedView, view, userView, eventView, JSON.stringify(days), JSON.stringify(colors)]);
 
 	return (
 		<div className="flex flex-col relative">
-			<canvas ref={canvasRef} />
 			<div
-				ref={cursorRef}
-				className="bg-white w-[1px] absolute"
-				style={{ left: -1, height: size.height - footerH - controlsH }}
-			/>
+				onMouseLeave={() => setCursor(null)}
+				onMouseDown={(e) => setCursor({ drag: mouseTime(e), time: mouseTime(e) })}
+				onMouseMove={(e) => setCursor((curs) => ({ drag: curs?.drag ?? null, time: mouseTime(e) }))}
+				onMouseUp={(e) => {
+					if (!userCursor?.drag) return;
+					const time = mouseTime(e);
+					const start = Math.min(userCursor.drag, time);
+					const end = Math.max(userCursor.drag, time);
+					setUserView({ start, end });
+					setCursor({ drag: null, time });
+				}}
+			>
+				<canvas ref={canvasRef} />
+				{userCursor && (
+					<div
+						className="bg-active top-0 w-[1px] absolute"
+						style={{
+							left: Math.round(((userCursor.time - start) / (end - start)) * size.width),
+							height: size.height - footerH - controlsH,
+						}}
+					/>
+				)}
+				{userCursor?.drag && (
+					<div
+						className="bg-active/30 top-0 absolute"
+						style={{
+							left: Math.round(
+								((Math.min(userCursor.time, userCursor.drag) - start) / (end - start)) * size.width,
+							),
+							width: Math.round((Math.abs(userCursor.time - userCursor.drag) / (end - start)) * size.width),
+							height: size.height - footerH - controlsH,
+						}}
+					/>
+				)}
+				<div
+					ref={cursorRef}
+					className="bg-white top-0 w-[1px] absolute"
+					style={{ left: -1, height: size.height - footerH - controlsH }}
+				/>
+			</div>
 			<div className="flex items-center h-[24px] border bt-1 text-sm">
 				<div ref={cursorTextRef} className="text-dark px-1 text-xs w-32" />
 				<div>
