@@ -1,6 +1,7 @@
 import traceback
 from flask import session
 from database import pool, log
+from werkzeug.exceptions import NotFound
 
 ROLES = ['admin', 'operator', 'user']
 
@@ -23,6 +24,8 @@ def route_shielded(func):
 			if str(exc):
 				log.error(f'Error in {func.__name__}: {traceback.format_exc()}')
 			return msg(str(exc)), 400
+		except NotFound as exc:
+			return msg(str(exc)), 404
 		except BaseException as exc:
 			log.error(f'Error in {func.__name__}: {traceback.format_exc()}')
 			return msg(f'Error in {func.__name__}, {str(exc)}'), 500

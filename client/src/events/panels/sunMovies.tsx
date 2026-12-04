@@ -53,6 +53,11 @@ function parseTimestamps(buffer: ArrayBuffer) {
 	return null;
 }
 
+export const sunMovieUri = (time: number, source: (typeof sunSources)[number]) => {
+	const para = new URLSearchParams({ time: time!.toString(), source }).toString();
+	return `${import.meta.env.VITE_API}api/omni/sun?${para}`;
+};
+
 export function useSunMovieQueries(times: (number | null)[], sources: (typeof sunSources)[number][]) {
 	return useQueries({
 		queries: times.flatMap((time) =>
@@ -60,12 +65,10 @@ export function useSunMovieQueries(times: (number | null)[], sources: (typeof su
 				enabled: time != null,
 				queryKey: ['sun', source, time],
 				queryFn: async () => {
-					const para = new URLSearchParams({ time: time!.toString(), source }).toString();
-					const uri = `${import.meta.env.VITE_API}api/omni/sun?${para}`;
-					const res = await fetch(uri);
+					const res = await fetch(sunMovieUri(time!, source));
 
 					if (res.status === 404) return null;
-					if (!res.ok) throw new Error(`Failed to load: ${uri}`);
+					if (!res.ok) throw new Error(`Failed to load: ${sunMovieUri(time!, source)}`);
 
 					const buffer = await res.arrayBuffer();
 					const timestamps = parseTimestamps(buffer);
@@ -86,4 +89,28 @@ export function useSunMovieQueries(times: (number | null)[], sources: (typeof su
 			})),
 		),
 	});
+}
+
+export function exportSunMovieFrame(nodeId: string) {
+	const parent = document.getElementById('node:' + nodeId);
+	const videos = parent?.querySelectorAll('video');
+
+	const video = Array.from(videos ?? []).find((video) => {
+		return window.getComputedStyle(video).opacity === '1';
+	});
+
+	if (!video) return;
+
+	const canvas = document.createElement('canvas');
+	canvas.width = video.videoWidth;
+	canvas.height = video.videoHeight;
+
+	const ctx = canvas.getContext('2d');
+	ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+	canvas.toBlob((blob) => {
+		if (!blob) return;
+		const url = URL.createObjectURL(blob);
+		window.open(url, '_blank');
+	}, 'image/png');
 }

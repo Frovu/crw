@@ -139,6 +139,7 @@ function Item({ id, size }: { id: string; size: Size }) {
 	return (
 		item && (
 			<div
+				id={'node:' + id}
 				style={{ ...size, position: 'relative', overflow: 'clip' }}
 				onContextMenu={openContextMenu('layout', { nodeId: id })}
 				onMouseDown={(e) => e.ctrlKey && startDrag(id)}
@@ -264,6 +265,7 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 			{window && panel?.Menu && (
 				<panel.Menu
 					{...{
+						nodeId: id,
 						params,
 						setParams: (para) => setWindowParams(id, para),
 						set: (key, val) => setWindowParams(id, { [key]: val }),
@@ -274,6 +276,7 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 			{!window && panel?.Menu && (
 				<panel.Menu
 					{...{
+						nodeId: id,
 						params,
 						setParams: (para) => setNodeParams(id, para),
 						set: (key, val) => setNodeParams(id, { [key]: val }),

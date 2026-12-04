@@ -2,10 +2,11 @@ import { sunSources } from '../../api';
 import { SimpleSelect } from '../../components/Select';
 import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
 import type { EventsPanel } from '../core/util';
-import { cadenceLookAhaed, closestFrameIdx, useSunMovieQueries } from './sunMovies';
+import { cadenceLookAhaed, closestFrameIdx, exportSunMovieFrame, sunMovieUri, useSunMovieQueries } from './sunMovies';
 import { useContext, useEffect, useRef } from 'react';
 import { getSolarCursor, useSolarState, useSolarStore } from '../core/solar';
 import { clamp } from '../../util';
+import { Button } from '../../components/Button';
 
 type Params = {
 	sunSource: (typeof sunSources)[number];
@@ -15,10 +16,11 @@ const defaultParams: Params = {
 	sunSource: 'AIA_193',
 };
 
-function Menu({ params: { sunSource }, set }: ContextMenuProps<Params>) {
+function Menu({ params: { sunSource }, nodeId, set }: ContextMenuProps<Params>) {
+	const dayStart = Math.floor(getSolarCursor() / 86400) * 86400;
 	return (
 		<>
-			<div className="flex gap-1 items-center pr-0.5">
+			<div className="flex gap-1 items-center pr-0.5 pl-8">
 				Src:
 				<SimpleSelect
 					className="bg-input-bg"
@@ -27,6 +29,9 @@ function Menu({ params: { sunSource }, set }: ContextMenuProps<Params>) {
 					options={sunSources}
 				/>
 			</div>
+			<div className="separator" />
+			<Button onClick={() => exportSunMovieFrame(nodeId)}>Open frame image</Button>
+			<Button onClick={() => window.open(sunMovieUri(dayStart, sunSource), '_blank')}>Open daily video</Button>
 		</>
 	);
 }
@@ -79,7 +84,6 @@ export function Panel() {
 			if (!videos[idx]?.ended && videos[idx]) videos[idx].play();
 			curVisible = idx;
 		};
-		switchVideo(0);
 
 		let gapMessage = false;
 		const showGapMessage = (show: boolean, dayIdx: number, force?: boolean) => {
@@ -95,9 +99,9 @@ export function Panel() {
 		};
 		showGapMessage(false, 0, true);
 
-		const sync = () => {
+		const sync = (forceIdx?: number) => {
 			const cursor = getSolarCursor();
-			const dayIdx = Math.floor((cursor - day0!) / 86400);
+			const dayIdx = forceIdx ?? Math.floor((cursor - day0!) / 86400);
 
 			switchVideo(dayIdx);
 			if (!queries[dayIdx]?.data) {
@@ -116,7 +120,6 @@ export function Panel() {
 			if (video.seeking || isNaN(video.duration)) return;
 			const frameLen = video.duration / timestamps.length;
 			const targetTime = targetFrameIdx * frameLen;
-
 			const timeLag = targetTime - video.currentTime;
 
 			const { speed } = useSolarStore.getState();
@@ -127,13 +130,7 @@ export function Panel() {
 			if (speed === 0 && !video.paused) video.pause();
 
 			if (Math.abs(timeLag) > (speed === 0 ? 0 : frameLen * (speed / 3 + 5)) || isGap) {
-				console.log(
-					'timelag =',
-					Math.floor(timeLag * 10) / 10,
-					Math.floor(timeLag / frameLen),
-					'seeking',
-					new Date(cursor * 1e3).toISOString(),
-				);
+				console.log('timelag =', Math.floor(timeLag * 10) / 10, Math.floor(timeLag / frameLen), 'seeking');
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
 			} else {

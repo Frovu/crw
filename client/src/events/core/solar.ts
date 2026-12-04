@@ -40,7 +40,7 @@ export const useSolarStore = create<Store>()(
 			}),
 			{
 				name: 'feid:solarState',
-				partialize: ({ userSpeed }) => ({ userSpeed }),
+				partialize: ({ userSpeed, speed }) => ({ userSpeed, speed }),
 			},
 		),
 	),

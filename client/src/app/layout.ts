@@ -37,6 +37,7 @@ export type Panel<T> = {
 export type LayoutsMenuDetails = { nodeId: string; window?: NodeParams<object> };
 
 export type ContextMenuProps<T> = {
+	nodeId: string;
 	params: NodeParams<T>;
 	setParams: ParamsSetter<T>;
 	set: <K extends keyof NodeParams<T>>(k: K, val: NodeParams<T>[K]) => void;

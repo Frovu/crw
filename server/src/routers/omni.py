@@ -116,6 +116,7 @@ def _sun_cov_post():
 	return sun.obtain(t_from, t_to, sources, overwrite)
 
 @bp.route("/sun", methods=['GET'])
+@route_shielded
 def serve_video():
 	time = int(request.args.get('time', 0))
 	date = datetime.fromtimestamp(time, timezone.utc)

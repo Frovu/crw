@@ -1,11 +1,10 @@
 import AppLayout from '../app/Layout';
-import type { ContextMenuProps, LayoutsMenuDetails } from '../app/layout';
+import type { ContextMenuProps } from '../app/layout';
 import { cn, useEventListener } from '../util';
 import type { EventsPanel } from './core/util';
 import { useEventsSettings } from './core/util';
 
 import { Bolt, ChartLine, ChartNoAxesColumn, ChartSpline, Sun, Table } from 'lucide-react';
-import { useContextMenuStore } from '../app/app';
 import { ColorsSettings } from '../app/Colors';
 import { Button } from '../components/Button';
 import { EventsCheckbox } from '../components/Checkbox';
@@ -96,8 +95,14 @@ function PanelWrapper<T>({ panel }: { panel: EventsPanel<T> }) {
 	);
 }
 
-function MenuWrapper<T>({ panel, params, set, setParams, Checkbox }: { panel: EventsPanel<T> } & ContextMenuProps<any>) {
-	const details = (useContextMenuStore((state) => state.menu?.detail) as LayoutsMenuDetails | null) ?? null;
+function MenuWrapper<T>({
+	panel,
+	params,
+	nodeId,
+	set,
+	setParams,
+	Checkbox,
+}: { panel: EventsPanel<T> } & ContextMenuProps<any>) {
 	const { name: type, isPlot, isSolar, isStat, Menu } = panel;
 	return (
 		<div className="flex flex-col gap-1 items-end select-none [&>*]:w-full [&>*]:text-right [&>*]:justify-end">
@@ -134,15 +139,13 @@ function MenuWrapper<T>({ panel, params, set, setParams, Checkbox }: { panel: Ev
 					{Menu && <div className="separator" />}
 				</>
 			)}
-			{Menu && <Menu {...{ params, set, setParams, Checkbox }} />}
+			{Menu && <Menu {...{ nodeId, params, set, setParams, Checkbox }} />}
 			{isPlot && (
 				<>
 					<div className="separator" />
-					{details && (
-						<Button className="h-7" onClick={() => renderPlotInANewTab(details.nodeId)}>
-							Open image in new tab
-						</Button>
-					)}
+					<Button className="h-7" onClick={() => renderPlotInANewTab(nodeId)}>
+						Open image in new tab
+					</Button>
 				</>
 			)}
 		</div>
