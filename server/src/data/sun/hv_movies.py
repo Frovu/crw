@@ -83,38 +83,45 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 	log.warning('hv: timeout creating %s movie for %s', source, date.date())
 	return None
 
-def _prepare_movie(date: datetime, source: SOURCE):
+def _prepare_movie(date: datetime, source: SOURCE, try_tmp=True):
+	start_time = time.time()
+	tmp_fname = 'tmp/' / filename(date, source)
+	dst_dir = dir_path(date)
 	try:
-		start_time = time.time()
-		tmp_fname = 'tmp/' / filename(date, source)
-		dst_dir = dir_path(date)
 		dst_dir.mkdir(exist_ok=True, parents=True)
 
-		if movie_id := _create_hv_movie(date, source):
+		if try_tmp and tmp_fname.exists():
+			log.debug('hv: trying from tmp %s %s', source, date.date())
+		elif movie_id := _create_hv_movie(date, source):
 			set_status(date, source, STATUS.DOWNLOADING)
 			movie_bytes = downloadMovie(id=movie_id, format="mp4")
 			save_file(movie_bytes, tmp_fname, overwrite=True)
 			log.debug('hv: downloaded %s movie for %s', source, date.date())
+		else:
+			return
 
-			set_status(date, source, STATUS.PROCESSING)
-			timestamps = parse_timestamps(tmp_fname, str(source).upper())
-			failed = [t for t in timestamps if t is None]
-			if len(failed):
-				log.warning("hv: timestamp OCR failed on %s timestamps on %s %s", len(failed), source, date.date())
+		set_status(date, source, STATUS.PROCESSING)
+		timestamps = parse_timestamps(tmp_fname, str(source).upper())
+		failed = [t for t in timestamps if t is None]
+		if len(failed):
+			log.warning("hv: timestamp OCR failed on %s timestamps on %s %s", len(failed), source, date.date())
 
-			set_status(date, source, STATUS.TRANSCODING)
-			transcode_movie(tmp_fname, dst_dir / filename(date, source), source, timestamps)
+		set_status(date, source, STATUS.TRANSCODING)
+		transcode_movie(tmp_fname, dst_dir / filename(date, source), source, timestamps)
 
-			log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
+		log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
 
-			tmp_fname.unlink(missing_ok=True)
-
-		with movies_lock:
-			del movies_status[(date, source)]
+		tmp_fname.unlink(missing_ok=True)
 	except:
 		log.error('hv: failed on %s %s: %s', source, date.date(), traceback.format_exc())
+		if try_tmp:
+			_prepare_movie(date, source, False)
+			if tmp_fname: tmp_fname.unlink(missing_ok=True)
+	finally:
 		with movies_lock:
-			del movies_status[(date, source)]
+			if (date, source) in movies_status:
+				del movies_status[(date, source)]
+
 
 def submit_prepare_movie(date: datetime, source: SOURCE):
 	set_status(date, source, STATUS.INIT)

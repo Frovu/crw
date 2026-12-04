@@ -70,6 +70,14 @@ export const setSpeed = (spd: number | null) =>
 		initSolarCursor(state);
 	});
 
+export const setUserView = (view: Interval | null) =>
+	useSolarStore.setState((state) => {
+		if (view && view.end - view.start < 3600) return;
+		state.userView = view;
+		state.view = view ?? state.eventView ?? state.cmeExpectedView;
+		initSolarCursor(state);
+	});
+
 export const useSolarState: () => typeof useSolarStore = () => {
 	const cursor = useEventsDebounced('cursor', 1000);
 	const { start: feidTime } = useFeidCursor(true);

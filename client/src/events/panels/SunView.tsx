@@ -83,26 +83,35 @@ export function Panel() {
 		const videos = queries.map((q) => q.data?.video);
 		if (!isReady || !view || !videos.find((v) => v)) return;
 
+		const firstVideoStartTime = (() => {
+			if (!queries[0]?.data) return null;
+			const timestamps = queries[0].data.timestamps;
+			const frameIdx = closestFrameIdx(view.start, timestamps);
+			const frameLen = videos[0]!.duration / timestamps.length;
+			return frameIdx * frameLen;
+		})();
+
 		const storedCadence = videos.map(() => 300);
 		let curVisible = -1;
 		const switchVideo = (idx: number) => {
 			if (curVisible === idx) return;
 			for (const [i, video] of videos.entries()) {
 				if (!video || i === idx) continue;
-				video.style.opacity = '0';
+				if (videos[idx]) video.style.opacity = '0';
 				video.pause();
-				video.currentTime = 0;
+				video.currentTime = i === 0 ? (firstVideoStartTime ?? 0) : 0;
 			}
-			videos[idx]!.style.opacity = '1';
-			if (!videos[idx]?.ended) videos[idx]!.play();
+			if (videos[idx]) videos[idx].style.opacity = '1';
+			if (!videos[idx]?.ended && videos[idx]) videos[idx].play();
 			curVisible = idx;
 		};
 		switchVideo(0);
 
 		let gapMessage = false;
-		const showGapMessage = (show: boolean, dayIdx: number) => {
-			if (gapMsgRef.current && show !== gapMessage) {
-				gapMsgRef.current.style.opacity = show ? '1' : '0';
+		const showGapMessage = (show: boolean, dayIdx: number, force?: boolean) => {
+			if (gapMsgRef.current && (show !== gapMessage || force)) {
+				console.log('show', show);
+				gapMsgRef.current.style.visibility = show ? 'visible' : 'hidden';
 				gapMessage = show;
 			}
 			if (videos[dayIdx]) {
@@ -110,15 +119,16 @@ export function Panel() {
 				if (!show && videos[dayIdx].paused && !videos[dayIdx].ended) videos[dayIdx].play();
 			}
 		};
+		showGapMessage(false, 0, true);
 
 		const sync = () => {
 			const cursor = getSolarCursor();
 			const dayIdx = Math.floor((cursor - day0!) / 86400);
 
+			switchVideo(dayIdx);
 			if (!queries[dayIdx]?.data) {
 				return showGapMessage(true, dayIdx);
 			}
-			switchVideo(dayIdx);
 			showGapMessage(false, dayIdx);
 
 			const timestamps = queries[dayIdx].data.timestamps;
@@ -161,8 +171,8 @@ export function Panel() {
 			<div ref={containerRef} className="[&>video]:absolute [&>video]:inset-[1px] [&>video]:size-[calc(100%-2px)]" />
 			{!isReady && <div className="center text-dark">LOADING...</div>}
 			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
-			<div ref={gapMsgRef} className="center bg-bg/50 opacity-0">
-				DATA GAP
+			<div ref={gapMsgRef} className="size-full relative bg-bg/60 z-10">
+				<div className="center">DATA GAP</div>
 			</div>
 		</>
 	);

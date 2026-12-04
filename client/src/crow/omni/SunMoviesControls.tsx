@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { sunSources, sunStatus } from '../../api';
 import { Button } from '../../components/Button';
 import { useCrowWindowDebounced } from '../core/crowSettings';
@@ -21,19 +21,21 @@ const COLOR: { [k in Status]: string } = {
 
 export function SunMoviesControls() {
 	const { start, end } = useCrowWindowDebounced();
-	const queryClient = useQueryClient();
 
 	const query = useQuery({
 		queryKey: ['sunControls', start, end],
-		queryFn: async () => {
+		queryFn: async (ctx) => {
 			const data = await apiGet<{ time: number[] } & { [k in Source]: Status[] }>('omni/sun/coverage', {
 				from: start,
 				to: end,
 			});
-			console.log('sun controls =>', data);
-			return data;
 
-			// TODO:  queryClient.invalidateQueries({ queryKey: ['sun'] });
+			if (!sunSources.find((src) => data?.[src].find((sta) => sta !== 'missing' && sta !== 'ready'))) {
+				ctx.client.invalidateQueries({ queryKey: ['sun'] });
+				console.log('sun controls =>', data);
+			}
+
+			return data;
 		},
 		refetchInterval: (query) => {
 			if (sunSources.find((src) => query.state.data?.[src].find((sta) => sta !== 'missing' && sta !== 'ready')))
