@@ -10,6 +10,7 @@ import {
 	setSpeed,
 	setUserSpeed,
 	setUserView,
+	useRelevantSolarEvents,
 	useSolarState,
 	useSolarStore,
 } from '../core/solar';
@@ -20,21 +21,29 @@ import { useEventListener } from '../../util';
 import { Button } from '../../components/Button';
 import { FastForward, Pause, Play, StepBack, StepForward } from 'lucide-react';
 
-const defaultParams: Params = {
+const defaultParams = {
 	showCmes: true,
 	showFlares: true,
 };
 
 type Params = typeof defaultParams;
 
-function Menu({ params, set }: ContextMenuProps<Params>) {
-	return <></>;
+function Menu({ Checkbox }: ContextMenuProps<Params>) {
+	return (
+		<>
+			<Checkbox k="showCmes" label="Show CMEs" />
+			<Checkbox k="showFlares" label="Show Flares" />
+		</>
+	);
 }
 
 const mouseX = (e: MouseEvent<HTMLElement>) => e.clientX - (e.target as HTMLElement).parentElement!.getBoundingClientRect().x;
 
 export function Panel() {
-	const { size: panelSize } = useContext(LayoutContext)! as LayoutContextType<Params>;
+	const {
+		size: panelSize,
+		params: { showCmes, showFlares },
+	} = useContext(LayoutContext)! as LayoutContextType<Params>;
 	const size = { width: panelSize.width - 2, height: panelSize.height - 2 };
 	const sunViewNodes = useFindNodes('Sun View');
 	const crowMode = useNodeExists('Crow Controls');
@@ -49,6 +58,8 @@ export function Panel() {
 
 	const end = crowMode ? crowWindow.end : Math.floor(feidTime.getTime() / 864e5) * 86400;
 	const start = crowMode ? crowWindow.start : end - 86400 * 7;
+	const relEvents = useRelevantSolarEvents({ start, end });
+	const headerH = ((showCmes ? 1 : 0) + (showFlares ? 1 : 0)) * 12;
 	const footerH = 12;
 	const controlsH = 24;
 
@@ -102,6 +113,7 @@ export function Panel() {
 
 		const w = canvas.width;
 		const h = canvas.height;
+		const areaH = h - footerH - headerH;
 		const x = (t: number) => ((t - start) / (end - start)) * w;
 
 		ctx.clearRect(0, 0, w, h);
@@ -109,13 +121,13 @@ export function Panel() {
 		ctx.textBaseline = 'top';
 		ctx.lineCap = 'square';
 		ctx.fillStyle = color('text', 0.1);
-		ctx.fillRect(0, 0, w, h - footerH);
+		ctx.fillRect(0, headerH, w, areaH);
 		ctx.fillStyle = color('white');
 
 		for (const [i, day] of days.entries()) {
 			ctx.fillStyle = color(colors[i]);
 			const date = new Date(day * 1e3).getUTCDate().toString().padStart(2, '00');
-			ctx.fillText(date, x(day), h - footerH + 1);
+			ctx.fillText(date, x(day), headerH + areaH + 1);
 		}
 
 		for (const [vw, clr, op] of [
@@ -127,7 +139,7 @@ export function Panel() {
 			ctx.fillStyle = color(clr, op);
 			const x0 = Math.max(0, x(vw.start));
 			const x1 = Math.min(w, x(vw.end));
-			ctx.fillRect(x0, 0, x1 - x0, h - footerH);
+			ctx.fillRect(x0, headerH, x1 - x0, areaH);
 		}
 
 		if (view) {
@@ -135,12 +147,33 @@ export function Panel() {
 			ctx.lineWidth = 1;
 			const x0 = x(view.start);
 			const x1 = x(view.end);
-			ctx.strokeRect(x0, 1, x1 - x0, h - footerH - 2);
+			ctx.strokeRect(x0, headerH + 1, x1 - x0, areaH - 2);
+		}
+
+		ctx.font = font(12);
+		for (const { label, time, important } of relEvents.cmes) {
+			ctx.fillStyle = color(label === 'E' ? 'green' : important ? 'white' : 'dark');
+			const x0 = x(time.getTime() / 1e3);
+			const tw = ctx.measureText(label).width;
+			ctx.fillText(label, x0 - tw / 2, 1);
+		}
+
+		for (const { label, time, important } of relEvents.flares) {
+			const x0 = x(time.getTime() / 1e3);
+			const tw = ctx.measureText(label).width;
+			ctx.fillStyle = color('bg');
+			ctx.fillRect(x0 - tw / 2 - 4, 12, tw, 12);
+			ctx.fillStyle = color(important ? 'white' : 'dark');
+			ctx.fillText(label, x0 - tw / 2, 12);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [
 		size.width,
 		size.height,
+		headerH,
+		showCmes,
+		showFlares,
+		relEvents,
 		start,
 		end,
 		cmeExpectedView,

@@ -130,9 +130,9 @@ def submit_prepare_movie(date: datetime, source: SOURCE):
 def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timestamps):
 	vf_filter = {
 		SOURCE.SUVI_195: (
-			"colorlevels=rimin=0.33:gimin=0.16:bimin=0.05,"
+			"colorlevels=rimin=0.33:gimin=0.17:bimin=0.03,"
 			"eq=gamma=1.5:saturation=1,"
-			"curves=all='0.05/0 0.11/0.06 0.15/0.14 0.2/0.21 0.3/0.38 0.48/0.66 0.67/0.9 0.85/1',colorbalance=bh=0.17:gh=0.02"
+			"curves=all='0.05/0 0.11/0.06 0.15/0.15 0.2/0.22 0.3/0.38 0.48/0.66 0.65/0.9 0.85/1',colorbalance=bh=0.15:gh=0"
 			),
 		SOURCE.EUVI_A_195 : (
 			"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.64:brightness=0.14:saturation=0.75,"

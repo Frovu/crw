@@ -52,7 +52,6 @@ export function Panel() {
 	const queriesKey = queries.map((q) => q.dataUpdatedAt).join();
 	const videos = useMemo(() => {
 		if (!isReady) return null;
-		console.log('replace');
 		return queries.map((q) => {
 			if (!q.data) return null;
 			const video = document.createElement('video');
@@ -172,7 +171,7 @@ export function Panel() {
 			<div ref={containerRef} className="[&>video]:absolute [&>video]:inset-[1px] [&>video]:size-[calc(100%-2px)]" />
 			{!isReady && <div className="center text-dark">LOADING...</div>}
 			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
-			<div ref={gapMsgRef} className="size-full relative bg-bg/40 z-10">
+			<div ref={gapMsgRef} className="size-full relative bg-bg/40 z-10 hidden">
 				<div className="center">DATA GAP</div>
 			</div>
 		</>

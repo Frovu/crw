@@ -100,7 +100,7 @@ function ICMEPanel() {
 	return (
 		<EruptiveEntityTable
 			entity="icme"
-			rowColorCallback={({ event: icme, erupt, feid }) => {
+			rowColorCallback={({ event: icme, feid }) => {
 				const startClose = timeInMargin(icme.time, feid.time, 4 * 36e5);
 				const mcClose = feid.mc_time && timeInMargin(icme.body_start, feid.mc_time, 4 * 36e5);
 

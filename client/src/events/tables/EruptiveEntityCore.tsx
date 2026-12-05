@@ -16,6 +16,7 @@ import {
 } from '../core/sourceActions';
 import { EventsTable, type TableColumn } from './Table';
 import { useMemo } from 'react';
+import { useSolarState } from '../core/solar';
 
 export function EruptiveEntityMenu<T extends EruptTable>({ entity }: { entity: T }) {
 	const { event } = useEventsContextMenu<T>();
@@ -57,11 +58,13 @@ export function EruptiveEntityTable<T extends EruptTable>({ entity, rowColorCall
 	const erupt = useSelectedSource('sources_erupt');
 	const eruptions = useTable('sources_erupt');
 	const table = useCompoundTable(entity);
-	const solar = useSolarPlot();
-	const focusTime = solar.focusTime.getTime();
+	const { event, view, userView } = useSolarState()();
+	const focusTime = userView ? (view!.end + view!.start) / 2 : (event?.time ?? view?.start);
 	const timeIdx = table?.index[(entity === 'flare' ? 'start_time' : 'time') as keyof typeof table.index];
 	const focusIdx =
-		focusTime == null ? table?.data.length : table?.data.findIndex((r) => (r[timeIdx!] as Date)?.getTime() > focusTime);
+		focusTime == null
+			? table?.data.length
+			: table?.data.findIndex((r) => (r[timeIdx!] as Date)?.getTime() > focusTime * 1e3);
 	const linked =
 		erupt && Object.fromEntries(compoundTables[entity].map((ent) => [sourceLabels[ent], erupt[sourceLinks[ent][0]]]));
 

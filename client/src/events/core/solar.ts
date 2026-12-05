@@ -5,8 +5,10 @@ import { useEventsDebounced, useFeidCursor, useSelectedSource } from './eventsSt
 import type { Interval } from '../../plots/common/types';
 import { useCompoundTable } from './query';
 import { equalValues, useEventsSettings } from './util';
-import { getSourceLink } from './sourceActions';
+import { getSourceLink, parseFlareFlux } from './sourceActions';
 import { persist } from 'zustand/middleware';
+import { useTable } from './editableTables';
+import { useMemo } from 'react';
 
 export type SolarEventInfo = {
 	time: number;
@@ -158,26 +160,64 @@ export const useSolarState: () => typeof useSolarStore = () => {
 			});
 
 			return true;
-
-			// const flrTidx = flr?.columns.findIndex((col) => col.sql_name === 'start_time');
-			// const flrStart = (row: any) => row[flrTidx!].getTime() / 1e3;
-			// const flares = flr?.data
-			// 	.filter((row) => start <= flrStart(row) && flrStart(row) <= end)
-			// 	.map((row) => flr.entry(row));
-
-			// const flrs = new Map();
-			// for (const flare of flares ?? []) {
-			// 	const { start_time: time, src } = flare;
-			// 	const k = (time as any).getTime();
-			// 	const old = flrs.get(k);
-			// 	flrs.set(k, {
-			// 		sources: [...(old?.sources ?? []), src],
-			// 		flare: old?.flare ?? flare,
-			// 		time,
-			// 	});
-			// }
 		},
 	});
 
 	return useSolarStore;
+};
+
+type RelEvent = {
+	time: Date;
+	label: string;
+	important?: boolean;
+};
+export const useRelevantSolarEvents = (view: Interval | null) => {
+	const erupts = useTable('sources_erupt');
+	const flrs = useCompoundTable('flare', true);
+	const cmes = useCompoundTable('cme', true);
+	const [start, end] = [view?.start, view?.end];
+
+	return useMemo(() => {
+		if (start == null || end == null) return { cmes: [], flares: [] };
+		const [ectime, eftime] = [erupts.index.cme_time, erupts.index.flr_start];
+		const tm = (a: unknown) => (a === null ? NaN : (a as Date).getTime() / 1e3);
+		const eru = erupts.data.filter((e) => start <= tm(e[ectime] ?? e[eftime]) && tm(e[ectime] ?? e[eftime]) <= end);
+		const [ctime, ftime] = [cmes?.index.time, flrs?.index.start_time];
+		const cme = cmes?.data.filter((c) => start <= tm(c[ctime!]) && tm(c[ctime!]) <= end);
+		const flr = flrs?.data.filter((f) => start <= tm(f[ftime!]) && tm(f[ftime!]) <= end);
+
+		const flares: RelEvent[] = [];
+		for (const row of flr ?? []) {
+			const { start_time: time, lon, class: cls, src } = flrs!.entry(row);
+			const flux = parseFlareFlux(cls) ?? 0;
+			const last = flares.at(-1);
+			if (last && Math.abs(tm(last.time) - tm(time)) < 3600) continue;
+			if (lon == null || flux < 100) continue;
+			if (flux < 1000 && Math.abs(lon) > 45) continue;
+			if (src === 'NOA' && lon === 0) continue;
+			if (eru.find((e) => erupts.entry(e).flr_start?.getTime() === time.getTime())) continue;
+			const important = (Math.abs(lon) < 50 && flux >= 500) || Math.abs(lon) < 20;
+			const rnd = Math.round(flux / 100) * 100;
+			const label = rnd < 1000 ? 'M' + (rnd / 100).toFixed() : 'X' + (rnd / 1000).toFixed();
+			flares.push({ label, important, time });
+		}
+
+		const rescmes: RelEvent[] = eru.map((e) => ({ time: (e[ectime] ?? e[eftime]) as Date, label: 'E' }));
+		for (const row of cme ?? []) {
+			const { time, angular_width: width, src, lon, speed } = cmes!.entry(row);
+			if (src !== 'DKI' && src !== 'LSC') continue;
+			if (src === 'DKI' && (lon == null || Math.abs(lon) > 60)) continue;
+			if (src === 'LSC' && (width ?? 0) < 50) continue;
+			if (lon != null && Math.abs(lon) > 80) continue;
+			const label = src === 'DKI' ? 'D' : width === 360 ? 'H' : 'L';
+			const important = (speed ?? 0) > 800 || label === 'H';
+			const found = rescmes.find((en) => Math.abs(tm(en.time) - tm(time)) < 3600);
+			if (found && found.label !== 'D') continue;
+			if (found) Object.assign(found, { label, time, important });
+			else rescmes.push({ label, time, important });
+		}
+
+		return { flares, cmes: rescmes };
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [flrs?.query.dataUpdatedAt, cmes?.query.dataUpdatedAt, erupts.updatedAt, start, end]);
 };

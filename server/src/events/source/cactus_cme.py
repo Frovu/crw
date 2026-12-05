@@ -14,7 +14,7 @@ COLS = [ # ORDERED !!!
 	Col(TABLE, 'cactus_id', not_null=True, dtype='integer', description='CACTus CME id within month'),
 	Col(TABLE, 'dt0', name='t lift', description='Duration of liftoff (hours)'),
 	Col(TABLE, 'central_angle', name='angle', description='Principal angle, counterclockwise from North (degrees)'),
-	Col(TABLE, 'angular_width', name='width', description='Angular Wwidth, deg'),
+	Col(TABLE, 'angular_width', name='width', description='Angular Width, deg'),
 	Col(TABLE, 'speed', description='Median velocity, km/s'),
 	Col(TABLE, 'dv', description='Variation (1 sigma) of velocity over the width of the CME'),
 	Col(TABLE, 'minv', description='Lowest velocity detected within the CME'),
