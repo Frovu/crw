@@ -1,6 +1,6 @@
 import { color } from '../../app/app';
 import { LayoutContext, useFindNodes, useNodeExists, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
-import { NumberInput } from '../../components/Input';
+import { NumberInput, PlotIntervalInput } from '../../components/Input';
 import { useCrowWindowDebounced } from '../../crow/core/crowSettings';
 import { font } from '../../plots/common/plotUtil';
 import { useFeidCursor } from '../core/eventsState';
@@ -33,6 +33,8 @@ function Menu({ Checkbox }: ContextMenuProps<Params>) {
 		<>
 			<Checkbox k="showCmes" label="Show CMEs" />
 			<Checkbox k="showFlares" label="Show Flares" />
+			<div className="separator" />
+			<PlotIntervalInput solar={true} />
 		</>
 	);
 }
@@ -131,9 +133,9 @@ export function Panel() {
 		}
 
 		for (const [vw, clr, op] of [
-			[cmeExpectedView, 'green', 0.15],
-			[userView, 'cyan', 0.2],
-			[eventView, 'peach', 0.5],
+			[cmeExpectedView, 'green', 0.2],
+			[userView, 'cyan', 0.3],
+			[eventView, 'purple', 0.4],
 		] as const) {
 			if (!vw) continue;
 			ctx.fillStyle = color(clr, op);

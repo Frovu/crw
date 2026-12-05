@@ -138,8 +138,8 @@ export const useSolarState: () => typeof useSolarStore = () => {
 			})();
 
 			const eventView = {
-				start: Math.floor((event?.time ?? 0) / 3600 - plotOffsetSolar[0]) * 3600,
-				end: Math.floor((event?.time ?? 0) / 3600 + plotOffsetSolar[1]) * 3600,
+				start: (Math.floor((event?.time ?? 0) / 3600) + plotOffsetSolar[0]) * 3600,
+				end: (Math.floor((event?.time ?? 0) / 3600) + plotOffsetSolar[1]) * 3600,
 			};
 			// TODO: cme expected time
 			const cmeExpectedTime = Math.floor((feidTime.getTime() ?? 0) / 36e5) * 3600 - 4 * 86400;
