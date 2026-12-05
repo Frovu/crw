@@ -7,13 +7,10 @@ from datetime import datetime, timezone
 os.environ["OMP_THREAD_LIMIT"] = "1"
 TS_PATTERN = re.compile(r"(\d{4}).(\d{2}).(\d{2}).*(\d{2}).(\d{2}).(\d{2})")
 
-process_pool = ProcessPoolExecutor(max_workers=10)
-# atexit.register(process_pool.shutdown, wait=False)
-
 def _ocr_worker(roi_gray: np.ndarray, source: str) -> int | None:
-	upscaled = cv2.resize(roi_gray, None, fx=4, fy=4, interpolation=cv2.INTER_LANCZOS4)
+	upscaled = cv2.resize(roi_gray, None, fx=4, fy=4, interpolation=cv2.INTER_NEAREST if source == 'LASCO_C2' else cv2.INTER_LANCZOS4)
 	blurred = cv2.GaussianBlur(upscaled, (5, 5), 0)
-	_, thresh = cv2.threshold(blurred, 143 if source == 'LASCO_C2' else 135, 255, cv2.THRESH_OTSU)
+	_, thresh = cv2.threshold(blurred, 140 if source == 'LASCO_C2' else 135, 255, cv2.THRESH_BINARY_INV if source == 'LASCO_C2' else cv2.THRESH_OTSU)
 
 	raw_text = pytesseract.image_to_string(thresh, config="--psm 7").strip()
 
@@ -21,14 +18,15 @@ def _ocr_worker(roi_gray: np.ndarray, source: str) -> int | None:
 	try:
 		if not match: raise Exception()
 		res = int(datetime(*[int(a) for a in match.groups()], tzinfo=timezone.utc).timestamp())
-		if res <= 1764549981:
-			print(datetime.utcfromtimestamp(res))
-			cv2.imwrite("tmp/debug_roi.png", thresh)
-			cv2.imwrite("tmp/debug_roi2.png", blurred)
+		# if res <= 1764549981:
+		# 	print(datetime.utcfromtimestamp(res))
+		# 	cv2.imwrite("tmp/debug_roi.png", thresh)
+		# 	cv2.imwrite("tmp/debug_roi2.png", blurred)
 		return res
 	except:
-		cv2.imwrite("tmp/debug_roi.png", thresh)
+		cv2.imwrite("tmp/debug_roi.png", upscaled)
 		cv2.imwrite("tmp/debug_roi2.png", blurred)
+		cv2.imwrite("tmp/debug_roi3.png", thresh)
 		print(f"WARN: hv: timestamp OCR failed: [{raw_text}]")
 		return None
 
@@ -59,10 +57,11 @@ def parse_timestamps(
 		rois.append(gray)
 
 	cap.release()
-	with process_pool as pool:
+	with ProcessPoolExecutor(max_workers=8) as pool:
 		timestamps = list(pool.map(_ocr_worker, rois, [source for _ in rois]))
 
-	m_cadence = round(np.median(np.diff(np.array(timestamps))))
+	a = np.array(timestamps)
+	m_cadence = round(np.median(np.diff(a[a != None])))
 
 	for i, tst in enumerate(timestamps):
 		bad = tst and next((t for t in timestamps[i:] if t and t < tst), None)

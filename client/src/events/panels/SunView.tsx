@@ -3,7 +3,7 @@ import { SimpleSelect } from '../../components/Select';
 import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
 import type { EventsPanel } from '../core/util';
 import { cadenceLookAhaed, closestFrameIdx, exportSunMovieFrame, sunMovieUri, useSunMovieQueries } from './sunMovies';
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { getSolarCursor, useSolarState, useSolarStore } from '../core/solar';
 import { clamp } from '../../util';
 import { Button } from '../../components/Button';
@@ -49,26 +49,39 @@ export function Panel() {
 	const queries = useSunMovieQueries(days, [sunSource]);
 	const isReady = queries.every((q) => !q.isLoading);
 
+	const queriesKey = queries.map((q) => q.dataUpdatedAt).join();
+	const videos = useMemo(() => {
+		if (!isReady) return null;
+		console.log('replace');
+		return queries.map((q) => {
+			if (!q.data) return null;
+			const video = document.createElement('video');
+			video.src = q.data.blobUrl;
+			video.playsInline = true;
+			video.preload = 'auto';
+			return video;
+		});
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [queriesKey, isReady]);
+
 	useEffect(() => {
 		const container = containerRef.current;
-		if (!container || !isReady) return;
-		container.replaceChildren();
-		for (const q of queries) {
-			if (q.data) container.appendChild(q.data.video);
-		}
-	}, [queries, isReady]);
+		if (!container || !videos) return;
+		container.replaceChildren(...videos.filter((v) => v != null));
+	}, [videos]);
+
+	useEffect(() => {}, [queries, isReady]);
 
 	useEffect(() => {
-		const videos = queries.map((q) => q.data?.video);
-		if (!isReady || !view || !videos.find((v) => v)) return;
+		if (!isReady || !view || !videos?.find((v) => v)) return;
 
-		const firstVideoStartTime = (() => {
-			if (!queries[0]?.data) return null;
+		const firstVideoStartTime = () => {
+			if (!queries[0]?.data || !videos[0] || isNaN(videos[0].duration)) return null;
 			const timestamps = queries[0].data.timestamps;
 			const frameIdx = closestFrameIdx(view.start, timestamps);
 			const frameLen = videos[0]!.duration / timestamps.length;
 			return frameIdx * frameLen;
-		})();
+		};
 
 		const storedCadence = videos.map(() => 300);
 		let curVisible = -1;
@@ -78,10 +91,10 @@ export function Panel() {
 				if (!video || i === idx) continue;
 				if (videos[idx]) video.style.opacity = '0';
 				video.pause();
-				video.currentTime = i === 0 ? (firstVideoStartTime ?? 0) : 0;
+				video.currentTime = i === 0 ? (firstVideoStartTime() ?? 0) : 0;
 			}
 			if (videos[idx]) videos[idx].style.opacity = '1';
-			if (!videos[idx]?.ended && videos[idx]) videos[idx].play();
+			if (!videos[idx]?.ended && videos[idx]) videos[idx].play().catch(() => {});
 			curVisible = idx;
 		};
 
@@ -93,10 +106,14 @@ export function Panel() {
 			}
 			if (videos[dayIdx]) {
 				if (show && !videos[dayIdx].paused) videos[dayIdx].pause();
-				if (!show && videos[dayIdx].paused && !videos[dayIdx].ended) videos[dayIdx].play();
+				if (!show && videos[dayIdx].paused && !videos[dayIdx].ended) videos[dayIdx].play().catch(() => {});
 			}
 		};
 		showGapMessage(false, 0, true);
+
+		// for (const tst of queries[0].data?.timestamps) {
+		// 	console.log(tst && new Date(tst * 1e3).toISOString());
+		// }
 
 		const sync = (forceIdx?: number) => {
 			const cursor = getSolarCursor();
@@ -128,8 +145,8 @@ export function Panel() {
 
 			if (speed === 0 && !video.paused) video.pause();
 
-			if (Math.abs(timeLag) > (speed === 0 ? 0 : frameLen * (speed / 3 + 5)) || isGap) {
-				console.log('timelag =', Math.floor(timeLag * 10) / 10, Math.floor(timeLag / frameLen), 'seeking');
+			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : frameLen * (speed / 3 + 5))) {
+				// console.log('timelag =', Math.floor(timeLag * 100) / 100, Math.floor(timeLag / frameLen), 'seeking');
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
 			} else {
@@ -147,14 +164,15 @@ export function Panel() {
 
 		const interval = setInterval(sync, 50);
 		return () => clearInterval(interval);
-	}, [queries, isReady, view, day0]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [queriesKey, isReady, view, day0, videos]);
 
 	return (
 		<>
 			<div ref={containerRef} className="[&>video]:absolute [&>video]:inset-[1px] [&>video]:size-[calc(100%-2px)]" />
 			{!isReady && <div className="center text-dark">LOADING...</div>}
 			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
-			<div ref={gapMsgRef} className="size-full relative bg-bg/60 z-10">
+			<div ref={gapMsgRef} className="size-full relative bg-bg/40 z-10">
 				<div className="center">DATA GAP</div>
 			</div>
 		</>

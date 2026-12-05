@@ -105,7 +105,6 @@ export function Panel() {
 	});
 
 	useEffect(() => {
-		console.log(query.data);
 		if (!query.data) return;
 		const draw = () => {
 			const cursor = getSolarCursor();

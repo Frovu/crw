@@ -4,13 +4,13 @@ import type { sunSources } from '../../api';
 export const closestFrameIdx = (cursor: number, timestamps: (number | null)[]) => {
 	const firstTimestamp = timestamps.find((t) => t != null);
 	if (firstTimestamp == null || cursor < firstTimestamp) return 0;
-	let idx = timestamps.findIndex((t) => t && cursor < t);
+	let idx = timestamps.findLastIndex((t) => t && t < cursor);
 	if (idx < 0) idx = timestamps.findLastIndex((t) => t != null);
 	else if (timestamps[idx + 1] && cursor - timestamps[idx]! > timestamps[idx + 1]! - cursor) idx = idx + 1;
 	return idx;
 };
 
-const LOOK_WINDOW = 20;
+const LOOK_WINDOW = 40;
 export const cadenceLookAhaed = (timestamps: (number | null)[], idx: number) => {
 	if (idx >= timestamps.length - LOOK_WINDOW) return null;
 	let acc = 0;
@@ -77,11 +77,7 @@ export function useSunMovieQueries(times: (number | null)[], sources: (typeof su
 					const blob = new Blob([buffer], { type: 'video/mp4' });
 					const blobUrl = URL.createObjectURL(blob);
 
-					const video = document.createElement('video');
-					video.src = blobUrl;
-					video.playsInline = true;
-					video.preload = 'auto';
-					return { blobUrl, video, timestamps };
+					return { blobUrl, timestamps };
 				},
 				staleTime: Infinity,
 				gcTime: 1000 * 60 * 3,

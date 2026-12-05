@@ -220,7 +220,7 @@ export function Panel() {
 					/>
 				</div>
 				<div className="grow" />
-				<div className="flex text-dark [&>*]:px-1.5">
+				<div className="flex [&>*]:px-1.5">
 					<Button disabled={speed !== 0} onClick={() => setSolarCursor(getSolarCursor() - 300)}>
 						<StepBack size={18} strokeWidth={1.5} />
 					</Button>
