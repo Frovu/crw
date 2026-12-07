@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { apiPost, useEventListener, useMutationHandler } from '../../util';
-import { color } from '../../app/app';
+import { closeContextMenu, color } from '../../app/app';
 import { useTable, type TableValue } from '../core/editableTables';
 import { equalValues, valueToString } from '../core/util';
 import type { StaticColumn } from '../../api';
+import { Popup } from '../../components/Popup';
 
 const FIXES = [
 	[/(A|B|C|M|X) ([.\d]+)/g, '$1$2'],
@@ -18,7 +19,10 @@ export default function ImportMenu() {
 	const [importColumn, setImportColumn] = useState<string | null>(null);
 
 	useEventListener('escape', () => setOpen(false));
-	useEventListener('action+openImportMenu', () => setOpen((o) => !o));
+	useEventListener('action+openImportMenu', () => {
+		closeContextMenu();
+		setOpen((o) => !o);
+	});
 
 	const parsed = useMemo(() => {
 		if (!fileText || !open) return null;
@@ -50,8 +54,7 @@ export default function ImportMenu() {
 						if (dtype === 'time') {
 							const dateStr = (split[idx - 1] + 'T' + str).replace(/T(\d):/, 'T0$1:').replace(/\./g, '-') + 'Z';
 							const val = new Date(dateStr);
-							if (isNaN(val.getTime()))
-								return { error: `invalid ${name}: ${dateStr}  (${split[idx - 1] + ' ' + str})` };
+							if (isNaN(val.getTime())) return { error: `invalid ${name}: ${dateStr}  (${split[idx - 1] + ' ' + str})` };
 							rows[ri][ci] = val;
 						} else if (['integer', 'real'].includes(dtype)) {
 							const val = dtype === 'integer' ? parseInt(str) : parseFloat(str);
@@ -86,9 +89,7 @@ export default function ImportMenu() {
 			][],
 		};
 		const timeIdx = index.time;
-		const targetData = (currentData as Date[][]).filter(
-			(r) => interval[0] <= r[timeIdx] && r[timeIdx] <= interval[1],
-		) as any[];
+		const targetData = (currentData as Date[][]).filter((r) => interval[0] <= r[timeIdx] && r[timeIdx] <= interval[1]) as any[];
 		const lost = targetData.slice() as ((typeof rows)[number][number][] | null)[];
 		const added = [];
 		for (const row of rows) {
@@ -104,8 +105,7 @@ export default function ImportMenu() {
 					const oldVal = found[allColumns.findIndex((c) => c.sql_name === sql_name)];
 					const newVal = row[ci];
 					if (sql_name === 'duration' && newVal === -99) continue;
-					if (equalValues(oldVal, newVal) || (oldVal == null && [-999, -99, -99.9, 0, -1].includes(newVal as number)))
-						continue;
+					if (equalValues(oldVal, newVal) || (oldVal == null && [-999, -99, -99.9, 0, -1].includes(newVal as number))) continue;
 					changes.push({
 						entity,
 						column: sql_name,
@@ -116,10 +116,7 @@ export default function ImportMenu() {
 
 				const notAllNull = changes.find(
 					({ entity, before, after }) =>
-						entity === 'forbush_effects' ||
-						before != null ||
-						typeof after != 'number' ||
-						![-999, -99, -99.9, 0, 1, -1].includes(after),
+						entity === 'forbush_effects' || before != null || typeof after != 'number' || ![-999, -99, -99.9, 0, 1, -1].includes(after),
 				);
 
 				if (changes.length && notAllNull) diff.changes.push([found[0], time, changes]);
@@ -154,167 +151,156 @@ export default function ImportMenu() {
 	);
 
 	return !open ? null : (
-		<>
-			<div className="PopupBackground"></div>
-			<div
-				className="Popup"
-				style={{ left: 4, padding: '16px 32px 8px 32px', border: '2px var(--color-border) solid' }}
-				onClick={(e) => e.stopPropagation()}
-			>
-				<h4 style={{ marginTop: 0 }}>Import FDs_fulltable</h4>
-				<div style={{ margin: 8 }}>
-					File: <input type="file" onChange={async (e) => setFileText(await e.target.files?.[0]?.text())} />
-				</div>
-				<div style={{ color: color(importColumn ? 'text' : 'dark') }}>
-					Only one column:
-					<select
-						style={{ maxWidth: 200, marginLeft: 8 }}
-						value={importColumn ?? '<no>'}
-						onChange={(e) => setImportColumn(e.target.value === '<no>' ? null : e.target.value)}
-					>
-						<option value="<no>">&lt;no&gt;</option>
-						{allColumns
-							.filter((c): c is StaticColumn => c.sql_name !== 'time' && c.type === 'static' && !!c.parse_name)
-							.map((col) => (
-								<option value={col.sql_name} key={col.sql_name}>
-									{col.name} &lt;- {col.parse_name}
-								</option>
-							))}
-					</select>
-				</div>
-				{parsed?.error && <div style={{ maxWidth: 800, color: 'var(--color-red)' }}>Error: {parsed.error}</div>}
-				{parsed?.parsed &&
-					(() => {
-						const {
-							interval: [first, last],
-							found,
-							total,
-							added,
-							deleted,
-							changes,
-						} = parsed.parsed;
-						const nihil = (
-							<span style={{ color: 'var(--color-dark)' }}>
-								<i>null</i>
-							</span>
-						);
-						return (
-							<div style={{ textAlign: 'left', lineHeight: 1.5 }}>
-								<div>Target table: forbush_effects</div>
-								<div>
-									Target interval:{' '}
-									<b>
-										{first?.toISOString().replace(/T.*/, '')} to {last?.toISOString().replace(/T.*/, '')}
-									</b>
+		<Popup onClose={() => setOpen(false)}>
+			<h4 style={{ marginTop: 0 }}>Import FDs_fulltable</h4>
+			<div style={{ margin: 8 }}>
+				File: <input type="file" onChange={async (e) => setFileText(await e.target.files?.[0]?.text())} />
+			</div>
+			<div style={{ color: color(importColumn ? 'text' : 'dark') }}>
+				Only one column:
+				<select
+					style={{ maxWidth: 200, marginLeft: 8 }}
+					value={importColumn ?? '<no>'}
+					onChange={(e) => setImportColumn(e.target.value === '<no>' ? null : e.target.value)}
+				>
+					<option value="<no>">&lt;no&gt;</option>
+					{allColumns
+						.filter((c): c is StaticColumn => c.sql_name !== 'time' && c.type === 'static' && !!c.parse_name)
+						.map((col) => (
+							<option value={col.sql_name} key={col.sql_name}>
+								{col.name} &lt;- {col.parse_name}
+							</option>
+						))}
+				</select>
+			</div>
+			{parsed?.error && <div style={{ maxWidth: 800, color: 'var(--color-red)' }}>Error: {parsed.error}</div>}
+			{parsed?.parsed &&
+				(() => {
+					const {
+						interval: [first, last],
+						found,
+						total,
+						added,
+						deleted,
+						changes,
+					} = parsed.parsed;
+					const nihil = (
+						<span style={{ color: 'var(--color-dark)' }}>
+							<i>null</i>
+						</span>
+					);
+					return (
+						<div style={{ textAlign: 'left', lineHeight: 1.5 }}>
+							<div>Target table: forbush_effects</div>
+							<div>
+								Target interval:{' '}
+								<b>
+									{first?.toISOString().replace(/T.*/, '')} to {last?.toISOString().replace(/T.*/, '')}
+								</b>
+							</div>
+							<div style={{ color: 'var(--color-dark)' }}>
+								Found: {found} of {total}
+							</div>
+							<div style={{ display: 'inline-block' }}>
+								<div style={{ color: added.length ? 'var(--color-cyan)' : 'var(--color-dark)' }}>
+									Added: <b>{added.length}</b>
 								</div>
-								<div style={{ color: 'var(--color-dark)' }}>
-									Found: {found} of {total}
-								</div>
-								<div style={{ display: 'inline-block' }}>
-									<div style={{ color: added.length ? 'var(--color-cyan)' : 'var(--color-dark)' }}>
-										Added: <b>{added.length}</b>
-									</div>
-									{added.length > 0 && (
-										<div
-											style={{
-												maxHeight: 64,
-												padding: 4,
-												overflowY: 'scroll',
-												fontSize: 14,
-												color: 'var(--color-cyan)',
-											}}
-										>
-											{added.map((dt) => (
-												<div key={dt.getTime()}>+ {valueToString(dt)}</div>
-											))}
-										</div>
-									)}
-								</div>
-								<div style={{ display: 'inline-block', marginLeft: 16 }}>
-									<div style={{ color: deleted.length ? 'var(--color-magenta)' : 'var(--color-dark)' }}>
-										&nbsp;Lost: <b>{deleted.length}</b>
-									</div>
-									{deleted.length > 0 && (
-										<div
-											style={{
-												maxHeight: 64,
-												padding: 4,
-												overflowY: 'scroll',
-												fontSize: 14,
-												color: 'var(--color-magenta)',
-											}}
-										>
-											{deleted.map((dt) => (
-												<div key={dt.getTime()}>- {valueToString(dt)}</div>
-											))}
-										</div>
-									)}
-								</div>
-								<div
-									style={{
-										color: changes.length ? 'var(--color-acid)' : 'var(--color-dark)',
-										marginTop: 4,
-									}}
-								>
-									Altered: {changes.length}
-								</div>
-								{changes.length > 0 && (
+								{added.length > 0 && (
 									<div
 										style={{
-											maxHeight: 160,
-											marginTop: 8,
+											maxHeight: 64,
+											padding: 4,
 											overflowY: 'scroll',
 											fontSize: 14,
-											lineHeight: 1,
+											color: 'var(--color-cyan)',
 										}}
 									>
-										{changes.map(([_, date, list]) => (
-											<div key={date.getTime()} style={{ marginBottom: 12 }}>
-												<span style={{ color: 'var(--color-acid)' }}>{valueToString(date)}</span>
-												{list.map(({ entity, column, before, after }) => (
-													<div style={{ marginLeft: 16 }} key={entity + column}>
-														[{entity.replace(/([a-z])[a-z]+_?/gi, '$1')}.{column}]{' '}
-														{before == null ? nihil : valueToString(before)}
-														&nbsp;-&gt;&nbsp;<b>{after == null ? nihil : valueToString(after)}</b>
-													</div>
-												))}
-											</div>
+										{added.map((dt) => (
+											<div key={dt.getTime()}>+ {valueToString(dt)}</div>
 										))}
 									</div>
 								)}
-								<div style={{ margin: '8px 8px 4px 0' }}>
+							</div>
+							<div style={{ display: 'inline-block', marginLeft: 16 }}>
+								<div style={{ color: deleted.length ? 'var(--color-magenta)' : 'var(--color-dark)' }}>
+									&nbsp;Lost: <b>{deleted.length}</b>
+								</div>
+								{deleted.length > 0 && (
 									<div
 										style={{
-											color: report?.success ? 'var(--color-green)' : 'var(--color-red)',
-											display: 'inline-block',
-											height: '2.5em',
-											width: 260,
-											padding: 2,
+											maxHeight: 64,
+											padding: 4,
+											overflowY: 'scroll',
+											fontSize: 14,
+											color: 'var(--color-magenta)',
 										}}
 									>
-										{report?.error ?? report?.success ?? ''}
+										{deleted.map((dt) => (
+											<div key={dt.getTime()}>- {valueToString(dt)}</div>
+										))}
 									</div>
-									<button
-										style={{ width: 110, margin: 4, verticalAlign: 'top' }}
-										disabled={isPending}
-										onClick={() =>
-											mutate(parsed.parsed, {
-												onSuccess: () => setTimeout(() => setOpen(false), 1000) as any,
-											})
-										}
-									>
-										{isPending ? '...' : '! Upsert !'}
-									</button>
-								</div>
+								)}
 							</div>
-						);
-					})()}
-				<div
-					className="CloseButton"
-					style={{ position: 'absolute', top: 2, right: 8 }}
-					onClick={() => setOpen(false)}
-				/>
-			</div>
-		</>
+							<div
+								style={{
+									color: changes.length ? 'var(--color-acid)' : 'var(--color-dark)',
+									marginTop: 4,
+								}}
+							>
+								Altered: {changes.length}
+							</div>
+							{changes.length > 0 && (
+								<div
+									style={{
+										maxHeight: 160,
+										marginTop: 8,
+										overflowY: 'scroll',
+										fontSize: 14,
+										lineHeight: 1,
+									}}
+								>
+									{changes.map(([_, date, list]) => (
+										<div key={date.getTime()} style={{ marginBottom: 12 }}>
+											<span style={{ color: 'var(--color-acid)' }}>{valueToString(date)}</span>
+											{list.map(({ entity, column, before, after }) => (
+												<div style={{ marginLeft: 16 }} key={entity + column}>
+													[{entity.replace(/([a-z])[a-z]+_?/gi, '$1')}.{column}]{' '}
+													{before == null ? nihil : valueToString(before)}
+													&nbsp;-&gt;&nbsp;<b>{after == null ? nihil : valueToString(after)}</b>
+												</div>
+											))}
+										</div>
+									))}
+								</div>
+							)}
+							<div style={{ margin: '8px 8px 4px 0' }}>
+								<div
+									style={{
+										color: report?.success ? 'var(--color-green)' : 'var(--color-red)',
+										display: 'inline-block',
+										height: '2.5em',
+										width: 260,
+										padding: 2,
+									}}
+								>
+									{report?.error ?? report?.success ?? ''}
+								</div>
+								<button
+									style={{ width: 110, margin: 4, verticalAlign: 'top' }}
+									disabled={isPending}
+									onClick={() =>
+										mutate(parsed.parsed, {
+											onSuccess: () => setTimeout(() => setOpen(false), 1000) as any,
+										})
+									}
+								>
+									{isPending ? '...' : '! Upsert !'}
+								</button>
+							</div>
+						</div>
+					);
+				})()}
+			<div className="CloseButton" style={{ position: 'absolute', top: 2, right: 8 }} onClick={() => setOpen(false)} />
+		</Popup>
 	);
 }

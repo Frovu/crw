@@ -60,7 +60,8 @@ FEID = [
 	Col(E_FEID, 'mc_originator', 'MC originator', dtype='integer', parse_name='MC'),
 	Col(E_FEID, 'mc_size', 'MC size', parse_name='RMC'),
 
-
+	Col(E_FEID, 'hlat', '_lat', 'Hlat (legacy)', parse_name='Hlat'),
+	Col(E_FEID, 'hlon', '_lon', 'HLon (legacy)', parse_name='HLon'),
 	Col(E_FEID, 'cme_time', 'CME time', 'CME time (legacy)',
 		dtype='time',
 		parse_name='CMETime'),
