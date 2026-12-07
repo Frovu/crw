@@ -2,25 +2,21 @@ import { useEffect, useState } from 'react';
 
 const MIME_CODEC = 'video/mp4; codecs="avc1.42E01E"';
 
-type Timestamp = { time: number | null; videoTime: number };
-type State =
-	| {
-			src: string | null;
-			isReady: false;
-	  }
-	| {
-			src: string | null;
-			isReady: true;
-			timestamps: Timestamp[];
-	  };
+export type SunTimestamp = { time: number | null; videoTime: number };
+export type SunSource = {
+	src: string | null;
+	isReady: boolean;
+	timestamps?: SunTimestamp[];
+};
 
 export function useMediaSource(clips: Array<{ buffer: ArrayBuffer; timestamps: (number | null)[] } | null>) {
-	const [state, setState] = useState<State>({ src: null, isReady: false });
+	const [state, setState] = useState<SunSource>({ src: null, isReady: false });
 
 	useEffect(() => {
+		console.log('mediass');
 		if (!clips || clips.length === 0 || !clips.find((c) => c)) {
 			// eslint-disable-next-line react-hooks/set-state-in-effect
-			return setState({ src: null, isReady: false });
+			return setState({ src: null, isReady: true });
 		}
 		if (!MediaSource.isTypeSupported(MIME_CODEC)) return console.error(`Unsupported MSE MIME/codec: ${MIME_CODEC}`);
 
@@ -55,7 +51,7 @@ export function useMediaSource(clips: Array<{ buffer: ArrayBuffer; timestamps: (
 				sourceBuffer = mediaSource.addSourceBuffer(MIME_CODEC);
 				sourceBuffer.mode = 'sequence';
 
-				const frames: Timestamp[] = [];
+				const frames: SunTimestamp[] = [];
 				let cumulativeOffset = 0;
 
 				for (let clipIndex = 0; clipIndex < clips.length; clipIndex++) {

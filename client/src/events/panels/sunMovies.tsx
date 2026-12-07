@@ -1,24 +1,25 @@
 import { useQueries } from '@tanstack/react-query';
 import type { sunSources } from '../../api';
+import type { SunTimestamp } from './useMediaSource';
 
-export const closestFrameIdx = (cursor: number, timestamps: (number | null)[]) => {
-	const firstTimestamp = timestamps.find((t) => t != null);
+export const findClosestFrameIdx = (cursor: number, timestamps: SunTimestamp[]) => {
+	const firstTimestamp = timestamps.find((t) => t.time != null)?.time;
 	if (firstTimestamp == null || cursor < firstTimestamp) return 0;
-	let idx = timestamps.findLastIndex((t) => t && t < cursor);
-	if (idx < 0) idx = timestamps.findLastIndex((t) => t != null);
-	else if (timestamps[idx + 1] && cursor - timestamps[idx]! > timestamps[idx + 1]! - cursor) idx = idx + 1;
+	let idx = timestamps.findLastIndex((t) => t.time && t.time < cursor);
+	if (idx < 0) idx = timestamps.findLastIndex((t) => t.time != null);
+	else if (timestamps[idx + 1]?.time && cursor - timestamps[idx].time! > timestamps[idx + 1].time! - cursor) idx = idx + 1;
 	return idx;
 };
 
 const LOOK_WINDOW = 40;
-export const cadenceLookAhaed = (timestamps: (number | null)[], idx: number) => {
+export const cadenceLookAhaed = (timestamps: SunTimestamp[], idx: number) => {
 	if (idx >= timestamps.length - LOOK_WINDOW) return null;
 	let acc = 0;
 	let cnt = 0;
 	for (let i = idx; i < idx + LOOK_WINDOW - 1; ++i) {
-		if (timestamps[i + 1] == null || timestamps[i] == null) continue;
+		if (timestamps[i + 1].time == null || timestamps[i].time == null) continue;
 
-		const diff = timestamps[i + 1]! - timestamps[i]!;
+		const diff = timestamps[i + 1].time! - timestamps[i].time!;
 		if (cnt === 0 ? diff > 60 * 30 : diff > (acc / cnt) * 2) continue;
 		if (cnt === 0 ? diff < 60 : diff < acc / cnt / 2) continue;
 		acc += diff;

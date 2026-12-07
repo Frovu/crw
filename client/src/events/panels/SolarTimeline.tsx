@@ -154,7 +154,7 @@ export function Panel() {
 
 		ctx.font = font(12);
 		for (const { label, time, important } of relEvents.cmes) {
-			ctx.fillStyle = color(label === 'E' ? 'green' : important ? 'white' : 'dark');
+			ctx.fillStyle = color(label === 'E' ? 'green' : important ? 'white' : 'text');
 			const x0 = x(time.getTime() / 1e3);
 			const tw = ctx.measureText(label).width;
 			ctx.fillText(label, x0 - tw / 2, 1);
@@ -165,7 +165,7 @@ export function Panel() {
 			const tw = ctx.measureText(label).width;
 			ctx.fillStyle = color('bg');
 			ctx.fillRect(x0 - tw / 2 - 4, 12, tw, 12);
-			ctx.fillStyle = color(important ? 'white' : 'dark');
+			ctx.fillStyle = color(important ? 'white' : 'text');
 			ctx.fillText(label, x0 - tw / 2, 12);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
