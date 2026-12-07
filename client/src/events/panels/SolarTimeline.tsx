@@ -200,12 +200,15 @@ export function Panel() {
 					const start = Math.min(userCursor.drag, time);
 					const end = Math.max(userCursor.drag, time);
 					if (end - start < 3600 * 3) {
-						setSolarCursor(time);
+						if (!view || time < view.start || view.end < time)
+							setUserView({ start: time - 3 * 3600, end: time + 3 * 3600 });
+						else setSolarCursor(time);
 					} else {
 						setUserView({ start, end });
 					}
 					setCursor({ drag: null, time });
 				}}
+				onDoubleClick={() => setUserView(null)}
 			>
 				<canvas ref={canvasRef} />
 				{userCursor && (

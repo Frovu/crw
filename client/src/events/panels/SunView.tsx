@@ -3,10 +3,11 @@ import { SimpleSelect } from '../../components/Select';
 import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
 import type { EventsPanel } from '../core/util';
 import { cadenceLookAhaed, closestFrameIdx, exportSunMovieFrame, sunMovieUri, useSunMovieQueries } from './sunMovies';
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { getSolarCursor, useSolarState, useSolarStore } from '../core/solar';
 import { clamp } from '../../util';
 import { Button } from '../../components/Button';
+import { useMediaSource } from './useMediaSource';
 
 type Params = {
 	sunSource: (typeof sunSources)[number];
@@ -39,6 +40,7 @@ function Menu({ params: { sunSource }, nodeId, set }: ContextMenuProps<Params>) 
 export function Panel() {
 	const {
 		params: { sunSource },
+		size,
 	} = useContext(LayoutContext)! as LayoutContextType<Params>;
 	const view = useSolarState()((st) => st.view);
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -50,23 +52,29 @@ export function Panel() {
 	const isReady = queries.every((q) => !q.isLoading);
 
 	const queriesKey = queries.map((q) => q.dataUpdatedAt).join();
-	const videos = useMemo(() => {
-		if (!isReady) return null;
-		return queries.map((q) => {
-			if (!q.data) return null;
-			const video = document.createElement('video');
-			video.src = q.data.blobUrl;
-			video.playsInline = true;
-			video.preload = 'auto';
-			return video;
-		});
+	const clips = useMemo(
+		() => (!isReady ? [] : queries.map((q) => q.data ?? null)),
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [queriesKey, isReady]);
+		[queriesKey, isReady],
+	);
+	const source = useMediaSource(clips);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const container = containerRef.current;
 		if (!container || !videos) return;
 		container.replaceChildren(...videos.filter((v) => v != null));
+		const canvas = container.parentElement!.querySelector('canvas');
+		const ctx = canvas?.getContext('2d');
+		if (!ctx) return;
+		return () => {
+			const videos = container.querySelectorAll('video');
+			const video = Array.from(videos).find((video) => {
+				return window.getComputedStyle(video).opacity === '1';
+			});
+			if (!video) return;
+			const w = Math.min(canvas!.width, canvas!.height);
+			ctx.drawImage(video, 0, 0, w, w);
+		};
 	}, [videos]);
 
 	useEffect(() => {}, [queries, isReady]);
@@ -86,14 +94,27 @@ export function Panel() {
 		let curVisible = -1;
 		const switchVideo = (idx: number) => {
 			if (curVisible === idx) return;
-			for (const [i, video] of videos.entries()) {
-				if (!video || i === idx) continue;
-				if (videos[idx]) video.style.opacity = '0';
-				video.pause();
-				video.currentTime = i === 0 ? (firstVideoStartTime() ?? 0) : 0;
-			}
-			if (videos[idx]) videos[idx].style.opacity = '1';
-			if (!videos[idx]?.ended && videos[idx]) videos[idx].play().catch(() => {});
+			if (!videos[idx]?.ended && videos[idx]?.paused) videos[idx].play().catch(() => {});
+			setTimeout(() => {
+				const video = videos[idx];
+				const ended = () => {};
+				const show = () => {
+					for (const [i, video] of videos.entries()) {
+						if (!video) continue;
+						if (videos[idx]) video.style.opacity = '0';
+						video.removeEventListener('ended', ended);
+						video.pause();
+						video.currentTime = i === 0 ? (firstVideoStartTime() ?? 0) : 0;
+					}
+					video!.style.opacity = '1';
+					console.log('show', idx, video?.currentTime);
+					video!.removeEventListener('seeked', show);
+					video!.removeEventListener('ended', ended);
+				};
+				if (video?.seeking) video?.addEventListener('seeked', show);
+				else show();
+				video?.addEventListener('ended', ended);
+			}, 1);
 			curVisible = idx;
 		};
 
@@ -145,7 +166,7 @@ export function Panel() {
 			if (speed === 0 && !video.paused) video.pause();
 
 			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : frameLen * (speed / 3 + 5))) {
-				// console.log('timelag =', Math.floor(timeLag * 100) / 100, Math.floor(timeLag / frameLen), 'seeking');
+				console.log('timelag =', Math.floor(timeLag / frameLen), 'seeking', targetTime);
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
 			} else {
@@ -168,10 +189,20 @@ export function Panel() {
 
 	return (
 		<>
-			<div ref={containerRef} className="[&>video]:absolute [&>video]:inset-[1px] [&>video]:size-[calc(100%-2px)]" />
+			<div
+				ref={containerRef}
+				className="[&>*]:absolute [&>*]:inset-[1px] [&>*]:size-[calc(100%-2px)] [&>*]:object-left-top [&>*]:opacity-0"
+			/>
+			<video
+				ref={videoRef}
+				controls
+				muted
+				playsInline
+				className="[&>*]:absolute [&>*]:inset-[1px] [&>*]:size-[calc(100%-2px)] [&>*]:object-left-top [&>*]:opacity-0"
+			/>
 			{!isReady && <div className="center text-dark">LOADING...</div>}
 			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
-			<div ref={gapMsgRef} className="size-full relative bg-bg/40 z-10 hidden">
+			<div ref={gapMsgRef} className="size-full relative bg-bg/40 bg-red z-10 hidden">
 				<div className="center">DATA GAP</div>
 			</div>
 		</>

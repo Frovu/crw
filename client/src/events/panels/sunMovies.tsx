@@ -74,10 +74,7 @@ export function useSunMovieQueries(times: (number | null)[], sources: (typeof su
 					const timestamps = parseTimestamps(buffer);
 					if (!timestamps) throw new Error(`Failed to parse timestamps: ${source} ${time}`);
 
-					const blob = new Blob([buffer], { type: 'video/mp4' });
-					const blobUrl = URL.createObjectURL(blob);
-
-					return { blobUrl, timestamps };
+					return { buffer, timestamps };
 				},
 				staleTime: Infinity,
 				gcTime: 1000 * 60 * 3,

@@ -30,19 +30,6 @@ import ManualView from './Manual';
 import RealtimeApp from '../crow/RealtimeApp';
 
 const queryCache = new QueryCache();
-
-queryCache.subscribe((event) => {
-	if (event.type === 'removed') {
-		if (!event.query.queryKey.includes('sun') || !event.query.state.data) return;
-		const { video, blobUrl } = event.query.state.data as { video: HTMLVideoElement; blobUrl: string };
-
-		video.pause();
-		video.removeAttribute('src');
-		video.load(); // Releases hardware decoder & buffered frames
-		URL.revokeObjectURL(blobUrl);
-	}
-});
-
 const theQueryClient = new QueryClient({
 	queryCache,
 });

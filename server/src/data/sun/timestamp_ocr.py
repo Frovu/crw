@@ -57,7 +57,7 @@ def parse_timestamps(
 		rois.append(gray)
 
 	cap.release()
-	with ProcessPoolExecutor(max_workers=8) as pool:
+	with ProcessPoolExecutor(max_workers=4) as pool:
 		timestamps = list(pool.map(_ocr_worker, rois, [source for _ in rois]))
 
 	a = np.array(timestamps)
