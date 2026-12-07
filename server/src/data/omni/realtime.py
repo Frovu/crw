@@ -1,4 +1,4 @@
-import requests
+import requests, os
 from datetime import datetime, timezone
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +8,9 @@ from data.omni.obtain import obtain
 
 kyoto_url = 'https://wdc.kugi.kyoto-u.ac.jp/dst_realtime'
 gfz_url = 'https://kp.gfz.de/app/files/Kp_ap_nowcast.txt'
+
+proxy = os.environ.get('NASA_PROXY')
+omniweb_proxies = { "http": proxy, "https": proxy } if proxy else { }
 
 NOAA_REFETCH_WINDOW = 7 * 24 * 3600
 REALTIME_FETCH_DELAY = 10 * 60
@@ -19,7 +22,7 @@ def obtain_kyoto():
 	date = datetime.now(timezone.utc)
 	dt = date.strftime('%Y%m')
 	url = f'{kyoto_url}/{dt}/dst{dt[2:]}.for.request'
-	res = requests.get(url)
+	res = requests.get(url, proxies=omniweb_proxies)
 
 	if res.status_code != 200:
 		return log.error('realtime/kyoto: %s HTTP %s', url, str(res.status_code))
