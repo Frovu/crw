@@ -90,7 +90,7 @@ export const setUserView = (view: Interval | null) =>
 	});
 
 export const useSolarState: () => typeof useSolarStore = () => {
-	const cursor = useEventsDebounced('cursor', 1000);
+	const cursor = useEventsDebounced('cursor', 500);
 	const { start: feidTime } = useFeidCursor(true);
 	const plotOffsetSolar = useEventsSettings((st) => st.plotOffsetSolar);
 	const erupt = useSelectedSource('sources_erupt', true);

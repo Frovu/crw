@@ -61,7 +61,7 @@ export function Panel() {
 	);
 	const source = useMediaSource(clips);
 
-	useSolarOverlay(overlay);
+	useSolarOverlay(overlay, videoRef);
 
 	useLayoutEffect(() => {
 		const video = videoRef.current;
@@ -164,7 +164,7 @@ export function Panel() {
 			<video ref={videoRef} playsInline className="absolute inset-[1px] size-[calc(100%-2px)] object-left-top" />
 			<div className="max-w-full max-h-full aspect-square relative">
 				{source.src && (
-					<div ref={gapMsgRef} className="bg-bg/40 z-10 invisible">
+					<div ref={gapMsgRef} className="bg-bg/50 z-5 size-full invisible relative">
 						<div className="center">DATA GAP</div>
 					</div>
 				)}
@@ -173,7 +173,7 @@ export function Panel() {
 			</div>
 			<canvas
 				ref={setOverlay}
-				className="absolute z-5 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
+				className="absolute z-10 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
 			/>
 		</>
 	);
