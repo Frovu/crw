@@ -3,11 +3,12 @@ import { SimpleSelect } from '../../../components/Select';
 import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../../app/layout';
 import type { EventsPanel } from '../../core/util';
 import { cadenceLookAhaed, exportSunMovieFrame, findClosestFrameIdx, sunMovieUri, useSunMovieQueries } from './sunMovies';
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getSolarCursor, useSolarState, useSolarStore } from '../../core/solar';
 import { clamp } from '../../../util';
 import { Button } from '../../../components/Button';
 import { useMediaSource } from './useMediaSource';
+import { useSolarOverlay } from './solarOverlay';
 
 type Params = {
 	sunSource: (typeof sunSources)[number];
@@ -45,6 +46,7 @@ export function Panel() {
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const gapMsgRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const [overlay, setOverlay] = useState<HTMLCanvasElement | null>(null);
 
 	const day0 = view && Math.floor(view.start / 86400) * 86400;
 	const days = view ? [...Array(Math.ceil((view.end - day0!) / 86400)).keys()].map((i) => day0! + i * 86400) : [null];
@@ -59,15 +61,17 @@ export function Panel() {
 	);
 	const source = useMediaSource(clips);
 
+	useSolarOverlay(overlay);
+
 	useLayoutEffect(() => {
 		const video = videoRef.current;
 		const canvas = canvasRef.current;
-		console.log(!video, source.src);
 		if (!video || !source.src) return;
 		video.src = source.src;
 		const seekd = () => {
 			video.style.visibility = 'visible';
 		};
+		if (Math.abs(getSolarCursor() - (day0 ?? 0)) < 100) seekd();
 		video.addEventListener('seeked', seekd);
 		return () => {
 			const ctx = canvas?.getContext('2d');
@@ -79,6 +83,7 @@ export function Panel() {
 			video.load();
 			video.removeEventListener('seeked', seekd);
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [source.src]);
 
 	useEffect(() => {
@@ -140,25 +145,36 @@ export function Panel() {
 				}
 			}
 		};
-
 		const interval = setInterval(sync, 50);
 		return () => clearInterval(interval);
 	}, [source]);
 
+	const noData = isReady && !queries.find((q) => q.data);
+
 	return (
 		<>
-			<canvas
-				ref={canvasRef}
-				width="1000"
-				height="1000"
-				className="absolute inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
-			/>
-			<video ref={videoRef} playsInline className="absolute inset-[1px] size-[calc(100%-2px)] object-left-top " />
-			{!isReady && !source.isReady && <div className="center text-dark">LOADING...</div>}
-			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
-			<div ref={gapMsgRef} className="max-w-full max-h-full aspect-square relative bg-bg/40 z-10 invisible">
-				<div className="center">DATA GAP</div>
+			{!noData && (
+				<canvas
+					ref={canvasRef}
+					width="1000"
+					height="1000"
+					className="absolute inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
+				/>
+			)}
+			<video ref={videoRef} playsInline className="absolute inset-[1px] size-[calc(100%-2px)] object-left-top" />
+			<div className="max-w-full max-h-full aspect-square relative">
+				{source.src && (
+					<div ref={gapMsgRef} className="bg-bg/40 z-10 invisible">
+						<div className="center">DATA GAP</div>
+					</div>
+				)}
+				{!isReady && !source.isReady && <div className="center text-dark">LOADING...</div>}
+				{noData && <div className="center">NO DATA</div>}
 			</div>
+			<canvas
+				ref={setOverlay}
+				className="absolute z-5 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
+			/>
 		</>
 	);
 }

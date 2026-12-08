@@ -59,7 +59,7 @@ export const initSolarCursor = (state: Store) => {
 
 	cursorInterv = setInterval(() => {
 		cursor += spd * 20;
-		if (cursor > end) {
+		if (cursor > end || cursor < start) {
 			cursor = start;
 		}
 	}, 20);

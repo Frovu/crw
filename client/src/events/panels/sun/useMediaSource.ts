@@ -13,7 +13,7 @@ export function useMediaSource(clips: Array<{ buffer: ArrayBuffer; timestamps: (
 	const [state, setState] = useState<SunSource>({ src: null, isReady: false });
 
 	useEffect(() => {
-		console.log('mediass');
+		console.log('mediasrc');
 		if (!clips || clips.length === 0 || !clips.find((c) => c)) {
 			// eslint-disable-next-line react-hooks/set-state-in-effect
 			return setState({ src: null, isReady: true });
