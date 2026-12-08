@@ -32,7 +32,7 @@ import { ExportPreview } from './export/ExportPreview';
 import { InsertControls } from './insert/Insert';
 import { ENLILView } from './panels/ENLIL';
 import { FeidTable } from './panels/FeidPanel';
-import { SunView } from './panels/SunView';
+import { SunView } from './panels/sun/SunView';
 import { SFTFlare } from './panels/SFTFlare';
 import { SWPCHint } from './panels/SWPC';
 import { EruptionsTable } from './tables/Eruptions';
@@ -43,7 +43,7 @@ import { HolesTable } from './tables/HolesSrc';
 import CrowController from '../crow/core/CrowController';
 import { RSMHourPlot } from '../crow/rsm/RSMHourPlot';
 import { CorrelationCrow } from '../plots/stat/CorrelateCrow';
-import { SolarTimeline } from './panels/SolarTimeline';
+import { SolarTimeline } from './panels/sun/SolarTimeline';
 import { CDAWSun } from './panels/CDAWSun';
 
 const panels: EventsPanel<any>[] = [

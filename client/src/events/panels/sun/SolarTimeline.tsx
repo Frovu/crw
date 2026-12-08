@@ -1,9 +1,9 @@
-import { color } from '../../app/app';
-import { LayoutContext, useFindNodes, useNodeExists, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
-import { NumberInput, PlotIntervalInput } from '../../components/Input';
-import { useCrowWindowDebounced } from '../../crow/core/crowSettings';
-import { font } from '../../plots/common/plotUtil';
-import { useFeidCursor } from '../core/eventsState';
+import { color } from '../../../app/app';
+import { LayoutContext, useFindNodes, useNodeExists, type ContextMenuProps, type LayoutContextType } from '../../../app/layout';
+import { NumberInput, PlotIntervalInput } from '../../../components/Input';
+import { useCrowWindowDebounced } from '../../../crow/core/crowSettings';
+import { font } from '../../../plots/common/plotUtil';
+import { useFeidCursor } from '../../core/eventsState';
 import {
 	getSolarCursor,
 	setSolarCursor,
@@ -13,12 +13,12 @@ import {
 	useRelevantSolarEvents,
 	useSolarState,
 	useSolarStore,
-} from '../core/solar';
-import type { EventsPanel } from '../core/util';
+} from '../../core/solar';
+import type { EventsPanel } from '../../core/util';
 import { useCallback, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useSunMovieQueries } from './sunMovies';
-import { useEventListener } from '../../util';
-import { Button } from '../../components/Button';
+import { useEventListener } from '../../../util';
+import { Button } from '../../../components/Button';
 import { FastForward, Pause, Play, StepBack, StepForward } from 'lucide-react';
 
 const defaultParams = {

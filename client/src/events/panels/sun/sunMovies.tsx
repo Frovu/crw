@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import type { sunSources } from '../../api';
+import type { sunSources } from '../../../api';
 import type { SunTimestamp } from './useMediaSource';
 
 export const findClosestFrameIdx = (cursor: number, timestamps: SunTimestamp[]) => {

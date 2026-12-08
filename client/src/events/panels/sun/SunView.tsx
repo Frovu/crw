@@ -1,12 +1,12 @@
-import { sunSources } from '../../api';
-import { SimpleSelect } from '../../components/Select';
-import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../app/layout';
-import type { EventsPanel } from '../core/util';
+import { sunSources } from '../../../api';
+import { SimpleSelect } from '../../../components/Select';
+import { LayoutContext, type ContextMenuProps, type LayoutContextType } from '../../../app/layout';
+import type { EventsPanel } from '../../core/util';
 import { cadenceLookAhaed, exportSunMovieFrame, findClosestFrameIdx, sunMovieUri, useSunMovieQueries } from './sunMovies';
-import { useContext, useEffect, useMemo, useRef } from 'react';
-import { getSolarCursor, useSolarState, useSolarStore } from '../core/solar';
-import { clamp } from '../../util';
-import { Button } from '../../components/Button';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { getSolarCursor, useSolarState, useSolarStore } from '../../core/solar';
+import { clamp } from '../../../util';
+import { Button } from '../../../components/Button';
 import { useMediaSource } from './useMediaSource';
 
 type Params = {
@@ -44,6 +44,7 @@ export function Panel() {
 	const view = useSolarState()((st) => st.view);
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const gapMsgRef = useRef<HTMLDivElement>(null);
+	const canvasRef = useRef<HTMLCanvasElement>(null);
 
 	const day0 = view && Math.floor(view.start / 86400) * 86400;
 	const days = view ? [...Array(Math.ceil((view.end - day0!) / 86400)).keys()].map((i) => day0! + i * 86400) : [null];
@@ -53,20 +54,30 @@ export function Panel() {
 	const queriesKey = queries.map((q) => q.dataUpdatedAt).join();
 	const clips = useMemo(
 		() => (!isReady ? [] : queries.map((q) => q.data ?? null)),
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[queriesKey, isReady],
+		// eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
+		[queriesKey, days.join(), isReady],
 	);
 	const source = useMediaSource(clips);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const video = videoRef.current;
+		const canvas = canvasRef.current;
+		console.log(!video, source.src);
 		if (!video || !source.src) return;
 		video.src = source.src;
+		const seekd = () => {
+			video.style.visibility = 'visible';
+		};
+		video.addEventListener('seeked', seekd);
 		return () => {
+			const ctx = canvas?.getContext('2d');
+			if (ctx) ctx.drawImage(video, 0, 0, 1000, 1000);
 			// Detach video source immediately so browser frees SourceBuffer & GPU memory
+			video.style.visibility = 'hidden';
 			video.pause();
 			video.removeAttribute('src');
 			video.load();
+			video.removeEventListener('seeked', seekd);
 		};
 	}, [source.src]);
 
@@ -136,8 +147,14 @@ export function Panel() {
 
 	return (
 		<>
+			<canvas
+				ref={canvasRef}
+				width="1000"
+				height="1000"
+				className="absolute inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
+			/>
 			<video ref={videoRef} playsInline className="absolute inset-[1px] size-[calc(100%-2px)] object-left-top " />
-			{(!isReady || !source.isReady) && <div className="center text-dark">LOADING...</div>}
+			{!isReady && !source.isReady && <div className="center text-dark">LOADING...</div>}
 			{isReady && !queries.find((q) => q.data) && <div className="center">NO DATA</div>}
 			<div ref={gapMsgRef} className="max-w-full max-h-full aspect-square relative bg-bg/40 z-10 invisible">
 				<div className="center">DATA GAP</div>
