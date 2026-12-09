@@ -79,6 +79,8 @@ function FLRPanel() {
 
 				if (flrTime && timeInMargin(flare.start_time, flrTime, 6e5)) return 'text-orange';
 
+				if (!flare.class?.startsWith('X') && !flare.class?.startsWith('M')) return 'text-dark';
+
 				const linkedEvents = flare.linked_events?.split?.(',');
 				const linkedToCme =
 					cmeTime &&

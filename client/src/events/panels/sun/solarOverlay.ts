@@ -1,6 +1,8 @@
 import { useEffect, type RefObject } from 'react';
 import { font, color } from '../../../plots/common/plotUtil';
 import { getSolarCursor, useSolarStore } from '../../core/solar';
+import { serializeCoords } from '../../core/sourceActions';
+import { prettyDate } from '../../../util';
 
 const sz = 1000;
 const sz2 = sz / 2;
@@ -26,24 +28,40 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 		canvas.height = 1000;
 
 		let lastx: number;
+		let lasty: number;
 		let lasttm: number;
+		let lastTime = 0;
+		const minFrametime = 30;
 
-		const draw = () => {
+		const draw = (now: number) => {
+			if (now - lastTime <= minFrametime) return;
+			lastTime = now;
+
+			const cursor = getSolarCursor();
+			const b0 = computeSolarTilt(cursor);
+
+			const { event } = useSolarStore.getState();
+
 			ctx.clearRect(0, 0, sz, sz);
 
 			ctx.strokeStyle = color('green');
 			ctx.fillStyle = 'white';
 			ctx.lineWidth = 3;
-			ctx.font = font(10);
-			ctx.setLineDash([16, 80]);
+
+			const date = prettyDate(cursor);
+			ctx.font = font(20);
+			ctx.fillText(date.slice(0, 16), 12, 998);
+			ctx.fillText('B₀= ' + (b0 / deg2rad).toFixed(1), 16, 72);
+			ctx.font = font(40);
+			ctx.fillText(date.slice(5, 13), 12, 42);
+
+			ctx.setLineDash([17, 80]);
 			ctx.beginPath();
 			ctx.arc(sz2, sz2, rs, 0, 2 * PI);
 			ctx.stroke();
 
-			ctx.beginPath();
-			const cursor = getSolarCursor();
-			const { event } = useSolarStore.getState();
 			if (!event) return;
+			ctx.beginPath();
 			const { lat, lon, label } = event;
 			const isCME = label.includes('CME') || label.includes('ERU');
 
@@ -59,7 +77,6 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 				const dtDays = (cursor - event.time) / 86400;
 				const synodicDegPerDay = 13.1988 - 2.0 * sin(latRad) ** 2;
 				const lonRad = (lon + dtDays * synodicDegPerDay) * deg2rad;
-				const b0 = computeSolarTilt(cursor);
 
 				const x = cos(latRad) * sin(lonRad);
 				const y = sin(latRad) * cos(b0) - cos(latRad) * cos(lonRad) * sin(b0);
@@ -70,20 +87,25 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 				if (lastx != null && lasttm === event.time && Math.abs(lastx - px) > 10) {
 					const show = () => {
 						lastx = px;
+						lasty = py;
 					};
 					videoRef.current?.addEventListener('seeked', show, { once: true });
 					setTimeout(show, 100);
 				} else {
 					lastx = px;
+					lasty = py;
 					lasttm = event.time;
 				}
-				ctx.arc(lastx, py, isCME ? 72 : 36, 0, 2 * PI);
+				ctx.arc(lastx, lasty, isCME ? 64 : 36, 0, 2 * PI);
+				ctx.font = font(24, false, 'bold');
+				ctx.fillText(label, 12, 950);
+				ctx.fillText(serializeCoords({ lat, lon }), 12, 920);
 			}
 			ctx.stroke();
 		};
 
-		const drawFrame = () => {
-			draw();
+		const drawFrame = (now: number) => {
+			draw(now);
 			frame = requestAnimationFrame(drawFrame);
 		};
 		let frame = requestAnimationFrame(drawFrame);
