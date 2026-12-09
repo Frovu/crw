@@ -13,11 +13,11 @@ export const findClosestFrameIdx = (cursor: number, timestamps: SunTimestamp[]) 
 
 const LOOK_WINDOW = 40;
 export const cadenceLookAhaed = (timestamps: SunTimestamp[], idx: number) => {
-	if (idx >= timestamps.length - LOOK_WINDOW) return null;
+	if (idx >= timestamps.length - 5) return null;
 	let acc = 0;
 	let cnt = 0;
 	for (let i = idx; i < idx + LOOK_WINDOW - 1; ++i) {
-		if (timestamps[i + 1].time == null || timestamps[i].time == null) continue;
+		if (timestamps[i + 1]?.time == null || timestamps[i]?.time == null) continue;
 
 		const diff = timestamps[i + 1].time! - timestamps[i].time!;
 		if (cnt === 0 ? diff > 60 * 30 : diff > (acc / cnt) * 2) continue;
@@ -25,7 +25,7 @@ export const cadenceLookAhaed = (timestamps: SunTimestamp[], idx: number) => {
 		acc += diff;
 		cnt += 1;
 	}
-	return cnt === 0 ? null : acc / cnt;
+	return cnt < 5 ? null : acc / cnt;
 };
 
 function parseTimestamps(buffer: ArrayBuffer) {

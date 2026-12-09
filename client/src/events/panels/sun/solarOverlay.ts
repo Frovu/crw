@@ -3,6 +3,7 @@ import { font, color } from '../../../plots/common/plotUtil';
 import { getSolarCursor, useSolarStore } from '../../core/solar';
 import { serializeCoords } from '../../core/sourceActions';
 import { prettyDate } from '../../../util';
+import type { SunSource } from './useMediaSource';
 
 const sz = 1000;
 const sz2 = sz / 2;
@@ -18,7 +19,11 @@ export function computeSolarTilt(timestamp: number) {
 	return -0.126536 * Math.sin(yearAngle);
 }
 
-export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefObject<HTMLVideoElement | null>) {
+export function useSolarOverlay(
+	canvas: HTMLCanvasElement | null,
+	videoRef: RefObject<HTMLVideoElement | null>,
+	source: SunSource,
+) {
 	// eslint-disable-next-line react-hooks/immutability
 	useEffect(() => {
 		const ctx = canvas?.getContext('2d');
@@ -32,6 +37,7 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 		let lasttm: number;
 		let lastTime = 0;
 		const minFrametime = 30;
+		const isCor = ['LASCO_C2', 'COR_1_A'].includes(source as any);
 
 		const draw = (now: number) => {
 			if (now - lastTime <= minFrametime) return;
@@ -50,15 +56,19 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 
 			const date = prettyDate(cursor);
 			ctx.font = font(20);
-			ctx.fillText(date.slice(0, 16), 12, 998);
-			ctx.fillText('B₀= ' + (b0 / deg2rad).toFixed(1), 16, 72);
-			ctx.font = font(40);
-			ctx.fillText(date.slice(5, 13), 12, 42);
+			if (!isCor) {
+				ctx.fillText(date.slice(0, 16), 12, 998);
+				ctx.fillText('B₀= ' + (b0 / deg2rad).toFixed(1), 16, 72);
+				ctx.font = font(40);
+				ctx.fillText(date.slice(5, 13), 12, 42);
 
-			ctx.setLineDash([17, 80]);
-			ctx.beginPath();
-			ctx.arc(sz2, sz2, rs, 0, 2 * PI);
-			ctx.stroke();
+				ctx.setLineDash([17, 80]);
+				ctx.beginPath();
+				ctx.arc(sz2, sz2, rs, 0, 2 * PI);
+				ctx.stroke();
+			} else {
+				ctx.fillText(date.slice(0, 16), 400, 980);
+			}
 
 			if (!event) return;
 			ctx.beginPath();
@@ -72,7 +82,7 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 			if (near) ctx.lineWidth = 6;
 			if (far || back) ctx.strokeStyle = color('green', 0.5);
 
-			if (lat != null && lon != null) {
+			if (!isCor && lat != null && lon != null) {
 				const latRad = lat * deg2rad;
 				const dtDays = (cursor - event.time) / 86400;
 				const synodicDegPerDay = 13.1988 - 2.0 * sin(latRad) ** 2;
@@ -112,5 +122,5 @@ export function useSolarOverlay(canvas: HTMLCanvasElement | null, videoRef: RefO
 		return () => {
 			cancelAnimationFrame(frame);
 		};
-	}, [canvas, videoRef]);
+	}, [canvas, source, videoRef]);
 }

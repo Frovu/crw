@@ -61,7 +61,7 @@ export function Panel() {
 	);
 	const source = useMediaSource(clips);
 
-	useSolarOverlay(overlay, videoRef);
+	useSolarOverlay(overlay, videoRef, sunSource as any);
 
 	useLayoutEffect(() => {
 		const video = videoRef.current;
@@ -118,7 +118,7 @@ export function Panel() {
 			const closestFrameIdx = findClosestFrameIdx(cursor, timestamps);
 			const closestFrameTime = timestamps[closestFrameIdx].time;
 
-			const isGap = Math.abs((closestFrameTime ?? Infinity) - cursor) > 60 * 30;
+			const isGap = Math.abs((closestFrameTime ?? Infinity) - cursor) > 1800;
 			showGapMessage(isGap);
 
 			if (video.seeking || isNaN(video.duration)) return;
@@ -134,7 +134,7 @@ export function Panel() {
 
 			if (speed === 0 && !video.paused) video.pause();
 
-			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : frameLen * (speed / 3 + 5))) {
+			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : 0.5 * targetRate) || targetRate < 0.1) {
 				console.log('timelag =', Math.floor(timeLag / frameLen), 'seeking', targetTime);
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
