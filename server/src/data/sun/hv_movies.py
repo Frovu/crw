@@ -11,7 +11,7 @@ import requests
 from data.sun.timestamp_ocr import parse_timestamps
 from database import log
 
-SOURCE = StrEnum('SOURCE', ['AIA_193', 'SUVI_195', 'EIT_195', 'LASCO_C2', 'EUVI_A_195'])
+SOURCE = StrEnum('SOURCE', ['AIA_193', 'LASCO_C2', 'SUVI_195', 'EUVI_A_195', 'COR2_A', 'EIT_195'])
 STATUS = StrEnum('STATUS', ['MISSING', 'INIT', 'WAITING', 'BUILDING', 'DOWNLOADING', 'PROCESSING', 'TRANSCODING', 'READY'])
 MOVIE_WAIT_TIMEOUT = 15 * 60
 
@@ -38,8 +38,8 @@ def filename(date: datetime, source: SOURCE, ext='mp4'):
 
 def _create_hv_movie(date: datetime, source: SOURCE):
 	start_time = time.time()
-	is_lasco = source == SOURCE.LASCO_C2
-	rdf_settings = ',1,36,1' if is_lasco else ''
+	is_cor = source in [SOURCE.LASCO_C2, SOURCE.COR2_A]
+	rdf_settings = ',1,36,1' if is_cor else ''
 	layers = f"[{DataSource[str(source).upper()].value},1,100{rdf_settings}]"
 
 	log.debug('hv: queuing %s movie for %s', source, date.date())
@@ -48,12 +48,12 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 			startTime=date.replace(tzinfo=None),
 			endTime=date.replace(tzinfo=None) + timedelta(days=1),
 			layers=layers,
-			imageScale=23 if is_lasco else 2.1,
+			imageScale=23 if is_cor else 2.1,
 			frameRate='30',
 			x0='0',
 			y0='0',
-			width='500' if is_lasco else '1000',
-			height='500' if is_lasco else '1000',
+			width='500' if is_cor else '1000',
+			height='500' if is_cor else '1000',
 			events='',
 			eventsLabels=False,
 		)['id']
@@ -128,6 +128,7 @@ def submit_prepare_movie(date: datetime, source: SOURCE):
 	executor.submit(_prepare_movie, date, source)
 
 def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timestamps):
+	is_cor = source in [SOURCE.LASCO_C2, SOURCE.COR2_A]
 	vf_filter = {
 		SOURCE.SUVI_195: (
 			"colorlevels=rimin=0.33:gimin=0.17:bimin=0.03,"
@@ -155,7 +156,7 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timesta
 		"-c:v", "libx264",
 		"-crf", str(crf),			# compression
 		"-preset", "slow",			# Better compression efficiency for static web assets
-		"-tune", "grain" if source == SOURCE.LASCO_C2 else "film",	# Prevents H.264 from smoothing out fine RDF texture
+		"-tune", "film",
 		"-g", "30",	"-sc_threshold", "0",	# Keyframes
 		"-pix_fmt", "yuv420p",	 	# Universal browser support (Safari, Chrome, Firefox)
 		"-movflags", "frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets", # support mdeia source extension

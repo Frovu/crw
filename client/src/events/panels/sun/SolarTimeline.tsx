@@ -88,6 +88,10 @@ export function Panel() {
 	}, [start, end, userView]);
 
 	useEventListener('escape', () => setUserView(null));
+	useEventListener('keydown', (e: KeyboardEvent) => {
+		console.log(e.key);
+		if (e.key === ' ') setSpeed(speed === 0 ? userSpeed : 0);
+	});
 
 	useEffect(() => {
 		const tick = () => {

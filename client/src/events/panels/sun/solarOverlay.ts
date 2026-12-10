@@ -52,6 +52,7 @@ export function useSolarOverlay(
 
 			ctx.strokeStyle = color('green');
 			ctx.fillStyle = 'white';
+			ctx.lineCap = 'round';
 			ctx.lineWidth = 3;
 
 			const date = prettyDate(cursor);
@@ -71,17 +72,18 @@ export function useSolarOverlay(
 			}
 
 			if (!event) return;
-			ctx.beginPath();
-			const { lat, lon, label } = event;
+			const { lat, lon, label, width, angle } = event;
 			const isCME = label.includes('CME') || label.includes('ERU');
 
-			const near = isCME ? Math.abs(cursor - event.time + 1800) < 7200 : Math.abs(cursor - event.time) < 2400;
+			const near = isCME ? Math.abs(cursor - event.time - 2400) < 7200 : Math.abs(cursor - event.time - 1200) < 2400;
 			const far = Math.abs(cursor - event.time - 4 * 3600) > 24 * 3600;
 			const back = lon && Math.abs(lon) > 85;
-			if (!lon || Math.abs(lon) < 90 || back) ctx.setLineDash(near || back ? (isCME ? [16, 30] : [16, 16]) : []);
-			if (near) ctx.lineWidth = 6;
+			if (!lon || Math.abs(lon) < 90 || back) ctx.setLineDash(near || back ? (isCME ? [16, 35] : [7, 25]) : []);
+			if (near) ctx.lineWidth = 8;
 			if (far || back) ctx.strokeStyle = color('green', 0.5);
 
+			ctx.font = font(24, false, 'bold');
+			ctx.fillText(label, 12, isCor ? 980 : 950);
 			if (!isCor && lat != null && lon != null) {
 				const latRad = lat * deg2rad;
 				const dtDays = (cursor - event.time) / 86400;
@@ -106,12 +108,40 @@ export function useSolarOverlay(
 					lasty = py;
 					lasttm = event.time;
 				}
+				ctx.beginPath();
 				ctx.arc(lastx, lasty, isCME ? 64 : 36, 0, 2 * PI);
-				ctx.font = font(24, false, 'bold');
-				ctx.fillText(label, 12, 950);
+				ctx.stroke();
 				ctx.fillText(serializeCoords({ lat, lon }), 12, 920);
 			}
-			ctx.stroke();
+
+			if (isCor && width != null && angle != null) {
+				const rcor = 201;
+				const rview = 640;
+				const angle0 = 270 - angle - width / 2;
+				const angle1 = 270 - angle + width / 2;
+				ctx.setLineDash([]);
+				ctx.beginPath();
+				ctx.arc(sz2, sz2, rcor, (angle0 / 180) * PI, (angle1 / 180) * PI);
+
+				const a1 = angle - width / 2;
+				const a2 = angle + width / 2;
+
+				const lines = width === 360 ? [angle] : [a1, a2];
+
+				for (const ang of lines) {
+					const xr = sz2 + rcor * sin(PI + (ang / 180) * PI);
+					const yr = sz2 + rcor * cos(PI + (ang / 180) * PI);
+					const xb = sz2 + rview * sin(PI + (ang / 180) * PI);
+					const yb = sz2 + rview * cos(PI + (ang / 180) * PI);
+					ctx.moveTo(xr, yr);
+					ctx.lineTo(xb, yb);
+				}
+
+				ctx.font = font(32);
+				ctx.fillText(`width=${width}`, 820, 24);
+				ctx.fillText(`angle=${angle}`, 820, 58);
+				ctx.stroke();
+			}
 		};
 
 		const drawFrame = (now: number) => {
