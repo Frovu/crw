@@ -73,6 +73,7 @@ export function Panel() {
 		};
 		if (Math.abs(getSolarCursor() - (day0 ?? 0)) < 100) seekd();
 		video.addEventListener('seeked', seekd);
+		setTimeout(seekd, 300);
 		return () => {
 			const ctx = canvas?.getContext('2d');
 			if (ctx) ctx.drawImage(video, 0, 0, 1000, 1000);
@@ -104,21 +105,13 @@ export function Panel() {
 		};
 		showGapMessage(false, true);
 
-		// for (const tst of queries[0].data?.timestamps) {
-		// 	console.log(tst && new Date(tst * 1e3).toISOString());
-		// }
-
 		const sync = () => {
 			const cursor = getSolarCursor();
-
-			// if (!queries[dayIdx]?.data) {
-			// 	return showGapMessage(true, dayIdx);
-			// }
 
 			const closestFrameIdx = findClosestFrameIdx(cursor, timestamps);
 			const closestFrameTime = timestamps[closestFrameIdx].time;
 
-			const isGap = Math.abs((closestFrameTime ?? Infinity) - cursor) > 1800;
+			const isGap = Math.abs((closestFrameTime ?? Infinity) - cursor) > 3600;
 			showGapMessage(isGap);
 
 			if (video.seeking || isNaN(video.duration)) return;
@@ -134,7 +127,7 @@ export function Panel() {
 
 			if (speed === 0 && !video.paused) video.pause();
 
-			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : 0.5 * targetRate) || targetRate < 0.1) {
+			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : 0.5 * targetRate) || (speed !== 0 && targetRate < 0.1)) {
 				console.log('timelag =', Math.floor(timeLag / frameLen), 'seeking', targetTime);
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
@@ -145,7 +138,7 @@ export function Panel() {
 				}
 			}
 		};
-		const interval = setInterval(sync, 50);
+		const interval = setInterval(sync, 60);
 		return () => clearInterval(interval);
 	}, [source]);
 

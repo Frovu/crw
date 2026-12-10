@@ -3,7 +3,7 @@ import { font, color } from '../../../plots/common/plotUtil';
 import { getSolarCursor, useSolarStore } from '../../core/solar';
 import { serializeCoords } from '../../core/sourceActions';
 import { prettyDate } from '../../../util';
-import type { SunSource } from './useMediaSource';
+import type { sunSources } from '../../../api';
 
 const sz = 1000;
 const sz2 = sz / 2;
@@ -19,10 +19,18 @@ export function computeSolarTilt(timestamp: number) {
 	return -0.126536 * Math.sin(yearAngle);
 }
 
+export function getStereoAngle(timestamp: number) {
+	// Reference epoch: Aug 12, 2023 19:00 UTC (STEREO-A at 0° in Earth frame)
+	const REF_CONJUNCTION_MS = 1691866800;
+	// Synodic drift rate: ~ +21.65°/year (+0.05927°/day)
+	const DRIFT_PER_DAY = -0.05927 * deg2rad;
+	return (((timestamp - REF_CONJUNCTION_MS) / 86400) * DRIFT_PER_DAY) % (2 * PI);
+}
+
 export function useSolarOverlay(
 	canvas: HTMLCanvasElement | null,
 	videoRef: RefObject<HTMLVideoElement | null>,
-	source: SunSource,
+	source: (typeof sunSources)[number],
 ) {
 	// eslint-disable-next-line react-hooks/immutability
 	useEffect(() => {
@@ -36,8 +44,9 @@ export function useSolarOverlay(
 		let lasty: number;
 		let lasttm: number;
 		let lastTime = 0;
-		const minFrametime = 30;
-		const isCor = ['LASCO_C2', 'COR_1_A'].includes(source as any);
+		const minFrametime = 40;
+		const isCor = ['LASCO_C2', 'COR2_A'].includes(source);
+		const isStereo = ['EUVI_A_195', 'COR2_A'].includes(source);
 
 		const draw = (now: number) => {
 			if (now - lastTime <= minFrametime) return;
@@ -71,6 +80,23 @@ export function useSolarOverlay(
 				ctx.fillText(date.slice(0, 16), 400, 980);
 			}
 
+			if (isStereo && isCor) {
+				const r = 80;
+				const stereoRad = getStereoAngle(cursor) + PI / 2;
+				const sx = sz2 + r * Math.cos(stereoRad);
+				const sy = sz2 + 20 + r * Math.sin(stereoRad);
+				ctx.strokeStyle = 'white';
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.moveTo(sz2, sz2 + 88);
+				ctx.lineTo(sz2, sz2 + 20);
+				ctx.lineTo(sx, sy);
+				ctx.stroke();
+				const ri = stereoRad < PI / 2 || stereoRad > PI * 1.5;
+				ctx.fillText('SA', sx + (ri ? 5 : -30), sy - 5);
+				ctx.fillText('E', sz2 - 4, sz2 + 110);
+			}
+
 			if (!event) return;
 			const { lat, lon, label, width, angle } = event;
 			const isCME = label.includes('CME') || label.includes('ERU');
@@ -84,7 +110,7 @@ export function useSolarOverlay(
 
 			ctx.font = font(24, false, 'bold');
 			ctx.fillText(label, 12, isCor ? 980 : 950);
-			if (!isCor && lat != null && lon != null) {
+			if (!isCor && !isStereo && lat != null && lon != null) {
 				const latRad = lat * deg2rad;
 				const dtDays = (cursor - event.time) / 86400;
 				const synodicDegPerDay = 13.1988 - 2.0 * sin(latRad) ** 2;
@@ -114,7 +140,7 @@ export function useSolarOverlay(
 				ctx.fillText(serializeCoords({ lat, lon }), 12, 920);
 			}
 
-			if (isCor && width != null && angle != null) {
+			if (source === 'LASCO_C2' && width != null && angle != null) {
 				const rcor = 201;
 				const rview = 640;
 				const angle0 = 270 - angle - width / 2;

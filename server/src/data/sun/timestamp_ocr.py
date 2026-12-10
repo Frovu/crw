@@ -11,8 +11,6 @@ def _ocr(sheet: np.ndarray, batch_size: int):
 	row_height = sheet.shape[0] / batch_size
 	data = pytesseract.image_to_data(sheet,
 		config="--psm 6 --oem 1 -c tessedit_char_whitelist=0123456789:", output_type=pytesseract.Output.DICT)
-	
-	cv2.imwrite('tmp/debug_sheet.png', sheet)
 
 	row_tokens = [[] for _ in range(batch_size)]
 	for text, top, height, conf in zip(data["text"], data["top"], data["height"], data["conf"]):
@@ -44,7 +42,7 @@ def _prepare_roi(frame, height, source):
 		'LASCO_C2': 182,
 		'SUVI_195': 112,
 		'EUVI_A_195': 186,
-		'COR2_A': 186
+		'COR2_A': 231
 	}.get(source, 100) + 77
 	roi = frame[height - 36 : height - 23, offset : offset + 61]
 	binary =  source in ['LASCO_C2', 'COR2_A', 'EUVI_A_195']
@@ -55,11 +53,13 @@ def _prepare_roi(frame, height, source):
 	kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
 	thick_gray = cv2.dilate(upscaled, kernel, iterations=1)
 	blurred = cv2.GaussianBlur(thick_gray, (5, 5) if binary else (3, 3), 0)
-	_, thresh = cv2.threshold(blurred, 144 if binary else 135, 255, cv2.THRESH_BINARY_INV if binary else cv2.THRESH_OTSU)
+	thr = 160 if source == 'COR2_A' else 144 if binary else 135
+	_, thresh = cv2.threshold(blurred, thr, 255, cv2.THRESH_BINARY_INV if binary else cv2.THRESH_OTSU)
 	if not binary: thresh = cv2.bitwise_not(thresh)
 	thresh = cv2.copyMakeBorder(
 		thresh, 10, 10, 10, 10, cv2.BORDER_CONSTANT, value=255
 	)
+
 	return thresh
 
 def parse_timestamps(
@@ -84,13 +84,15 @@ def parse_timestamps(
 	for i in range(0, len(rois), batch_size):
 		slice = rois[i: i + batch_size]
 		sheet = np.vstack(slice)
+		if i == 0:
+			cv2.imwrite('tmp/debug_sheet.png', sheet)
 		times.extend(_ocr(sheet, len(slice)))
 
 	timestamps: list[int | None] = [None for t in times]
 
 	base = int(date.timestamp())
 	max_interp_gap = 25 * 60
-	min_cadence = 150
+	min_cadence = 600 if source in ['LASCO_C2', 'COR2_A'] else 150
 
 	last = -9999
 	for i, tst in enumerate(times):

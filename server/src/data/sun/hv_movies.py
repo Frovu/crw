@@ -48,7 +48,7 @@ def _create_hv_movie(date: datetime, source: SOURCE):
 			startTime=date.replace(tzinfo=None),
 			endTime=date.replace(tzinfo=None) + timedelta(days=1),
 			layers=layers,
-			imageScale=23 if is_cor else 2.1,
+			imageScale=40 if source == SOURCE.COR2_A else 23 if is_cor else 2.1,
 			frameRate='30',
 			x0='0',
 			y0='0',
@@ -136,12 +136,10 @@ def transcode_movie(input_path: Path, output_path: Path, source: SOURCE, timesta
 			"curves=all='0.05/0 0.11/0.06 0.15/0.15 0.2/0.22 0.3/0.38 0.48/0.66 0.65/0.9 0.85/1',colorbalance=bh=0.15:gh=0"
 			),
 		SOURCE.EUVI_A_195 : (
-			"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.64:brightness=0.14:saturation=0.75,"
-			"unsharp=5:5:0.8:5:5:0.0"
+			"colorlevels=rimin=0.28:gimin=0.33:bimin=0,eq=contrast=1.1:gamma=1.4:saturation=0.9,"
 		),
 		SOURCE.EIT_195 : (
 			"colorlevels=rimin=0.1:gimin=0.15:bimin=0.1,eq=contrast=1.4:brightness=0.14:saturation=0.7,"
-			"unsharp=5:5:0.8:5:5:0.0"
 		),
 		SOURCE.AIA_193: (
 			"curves=all='0/0 0.15/0.14 0.3/0.3 0.55/0.58 0.6/0.64 0.9/0.93 1/1',colorbalance=bh=0.28:gh=0.11,"

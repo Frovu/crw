@@ -104,6 +104,7 @@ def _sun_cov_get():
 	return sun.get(t_from, t_to)
 
 @bp.route('/sun/coverage', methods=['POST'])
+@require_role('operator')
 @route_shielded
 def _sun_cov_post():
 	t_from = int(request.json.get('from', 0))
