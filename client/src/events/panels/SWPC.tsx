@@ -7,6 +7,7 @@ import { LayoutContext } from '../../app/layout';
 import { useFeidCursor } from '../core/eventsState';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
+import { useSolarState } from '../core/solar';
 
 type ApiData = [number, string, string][];
 type Data = (string | null)[][];
@@ -76,9 +77,11 @@ function Panel() {
 	const {
 		size: { width, height },
 	} = useContext(LayoutContext)!;
-	const { focusTime: timeSolar } = useSolarPlot();
-	const { start: timeEarth } = useFeidCursor();
-	const dates = [timeSolar, timeEarth].map((date) => Math.floor(date?.getTime() / 864e5) * 86400);
+	const { view } = useSolarState()();
+	const { start: dateEarth } = useFeidCursor();
+	const timeEarth = dateEarth.getTime() / 1e3;
+	const timeSolar = view ? (view.end + view.start) / 2 : timeEarth;
+	const dates = [timeSolar, timeEarth].map((tm) => Math.floor(tm / 86400) * 86400);
 
 	if (!data) return <div className="center">LOADING</div>;
 

@@ -1,4 +1,4 @@
-import { createContext, useMemo, type ComponentType, type ReactElement } from 'react';
+import { createContext, useContext, useMemo, type ComponentType, type ReactElement } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
@@ -16,7 +16,18 @@ type LayoutTreeNode = {
 	children: [string, string];
 };
 
-export type NodeParams<T> = { type: string | null } & T;
+type WindowPos = {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+};
+export type NodeParams<T> = {
+	type: string | null;
+	windows?: {
+		[id: string]: WindowPos;
+	};
+} & T;
 export type ParamsSetter<T> = (para: Partial<NodeParams<T>>) => void;
 
 export type Layout<T> = {
@@ -52,7 +63,6 @@ export type LayoutContextType<T> = {
 	id: string;
 	size: Size;
 	panel: Panel<object>;
-	isWindow?: boolean;
 	params: NodeParams<T>;
 	setParams: ParamsSetter<T>;
 };
@@ -67,16 +77,6 @@ type LayoutsState = {
 		[app: string]: {
 			active: string;
 			list: { [name: string]: Layout<object> };
-		};
-	};
-	windows: {
-		[id: string]: {
-			x: number;
-			y: number;
-			w: number;
-			h: number;
-			params: NodeParams<object>;
-			unique?: string;
 		};
 	};
 	panels: {
@@ -129,8 +129,7 @@ export const useLayoutsStore = create<LayoutsState>()(
 					list[active].tree[nodeId]!.ratio = ratio;
 				}),
 			selectLayout: (layout) =>
-				set(({ apps, ...st }) => {
-					st.windows = {};
+				set(({ apps }) => {
 					const app = getApp();
 					if (apps[app].list[layout]) apps[app].active = layout;
 				}),
@@ -178,8 +177,7 @@ export const useLayoutsStore = create<LayoutsState>()(
 					if (apps[app].active === layout) apps[app].active = name;
 				}),
 			resetLayout: () =>
-				set(({ apps, ...st }) => {
-					st.windows = {};
+				set(({ apps }) => {
 					const app = getApp() as keyof typeof defaultLayouts;
 					const { list, active } = apps[app];
 					if (!defaultLayouts[app].list[active]) return;
@@ -218,32 +216,13 @@ export const setNodeParams = <T>(nodeId: string, para: Partial<NodeParams<T>>) =
 
 export const resetLayoutsState = () => useLayoutsStore.setState((st) => ({ ...defaultState, panels: st.panels }));
 
-export const setWindowParams = <T>(id: string, para: Partial<NodeParams<T>>) =>
-	useLayoutsStore.setState(({ windows }) => {
-		if (windows[id]) windows[id].params = Object.assign(windows[id].params, para);
-	});
-
-export const openWindow = (para: LayoutsState['windows'][string]) =>
-	useLayoutsStore.setState(({ windows }) => {
-		if (para.unique) {
-			const old = Object.keys(windows).find((w) => windows[w].unique === para.unique);
-			if (old) {
-				windows[old] = { ...para, params: { ...windows[old].params, ...para.params } };
-				return;
-			}
-		}
-		const id = Date.now().toString() + para.params.type;
-		windows[id] = para;
-	});
-
-export const closeWindow = (id: string) =>
+export const moveWindow = (nodeId: string, id: string, move: WindowPos) =>
 	useLayoutsStore.setState((state) => {
-		delete state.windows[id];
-	});
-
-export const moveWindow = (id: string, move: { x?: number; y?: number; w?: number; h?: number }) =>
-	useLayoutsStore.setState(({ windows }) => {
-		if (windows[id]) windows[id] = Object.assign(windows[id], move);
+		const { list, active } = state.apps[getApp()];
+		const items = list[active].items;
+		if (!items[nodeId]) return state;
+		if (!items[nodeId].windows) items[nodeId].windows = {};
+		items[nodeId].windows[id] = { ...items[nodeId].windows[id], ...move };
 	});
 
 export const relinquishNode = (nodeId: string) =>
@@ -293,6 +272,8 @@ export const useLayout = () => {
 		return { ...st, items: { ...st.items, [dragFrom]: st.items[dragTo], [dragTo]: st.items[dragFrom] } };
 	}, [apps, dragFrom, dragTo]);
 };
+
+export const useLayoutContext = <T>() => useContext(LayoutContext)! as unknown as LayoutContextType<T>;
 
 export const useFindNodes = (type: string) => {
 	const layouts = useLayoutsStore((state) => state.apps[getApp()]);

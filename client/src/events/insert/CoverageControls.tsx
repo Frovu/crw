@@ -21,14 +21,12 @@ const ORANGE_THRESHOLD = 180;
 function CoverageEntry({
 	entity,
 	entShort,
-	isSingle,
 	d1,
 	d2,
 	date,
 }: {
 	entity: string;
 	entShort: string;
-	isSingle: boolean;
 	d1: number | null;
 	d2: number | null;
 	date: Date;
@@ -173,12 +171,13 @@ export default function CoverageControls({ date }: { date: Date }) {
 
 	if (!data) return <div>coverage...</div>;
 
-	const gaps = minified && data.find(({ d1, d2 }) => d1 == null || d2 == null);
+	const filtered = data.filter((d) => !['SSOFT FLR', 'CACTs CME'].includes(d.entShort));
+	const gaps = minified && filtered.find(({ d1, d2 }) => d1 == null || d2 == null);
 	const oldest = !minified
 		? 0
 		: Math.max.apply(
 				null,
-				data.flatMap(({ d1, d2 }) => [d1!, d2!]),
+				filtered.flatMap(({ d1, d2 }) => [d1!, d2!]),
 			);
 	const colour = gaps ? 'red' : oldest && oldest >= ORANGE_THRESHOLD ? 'orange' : 'green';
 

@@ -8,6 +8,7 @@ import { color } from '../../app/app';
 import { usePlot } from '../../events/core/plot';
 import { SolarPlotOverlay } from '../common/BasicPlot';
 import type { EventsPanel } from '../../events/core/util';
+import { useSolarState } from '../../events/core/solar';
 
 const colors = {
 	north: 'green',
@@ -19,18 +20,19 @@ const colors = {
 function Panel() {
 	const params = usePlot();
 	const { showGrid } = params;
-	const { interval } = useSolarPlot();
+	const { view: solarView } = useSolarState()();
+	const view = solarView ?? params.interval!;
 
 	const [upl, setUpl] = useState<uPlot | null>(null);
 
 	const query = useQuery({
-		queryKey: ['CMEHT', interval.start, interval.end],
+		queryKey: ['CMEHT', view.start, view.end],
 		queryFn: () =>
 			apiGet<{ time: number; speed: number; width: number; mpa: number; ht: [number, number][] }[]>(
 				'events/cme_heighttime',
 				{
-					from: interval.start - 7200,
-					to: interval.end,
+					from: view.start - 7200,
+					to: view.end,
 				},
 			),
 	});
@@ -75,12 +77,12 @@ function Panel() {
 							ctx.fillStyle = color(colors.south);
 							ctx.fillText('S', x + w / 2, y + h);
 							ctx.textBaseline = 'middle';
-							ctx.textAlign = 'left';
-							ctx.fillStyle = color(colors.west);
-							ctx.fillText('W', x, y + h / 2);
-							ctx.fillStyle = color(colors.east);
 							ctx.textAlign = 'right';
-							ctx.fillText('E', x + w, y + h / 2);
+							ctx.fillStyle = color(colors.west);
+							ctx.fillText('W', x + w, y + h / 2);
+							ctx.fillStyle = color(colors.east);
+							ctx.textAlign = 'left';
+							ctx.fillText('E', x, y + h / 2);
 							ctx.restore();
 						},
 					],
@@ -96,7 +98,7 @@ function Panel() {
 					},
 				],
 				scales: {
-					x: { range: [interval.start + 1800, interval.end - 1800] },
+					x: { range: [view.start + 1800, view.end - 1800] },
 					y: { range: (u, min, max) => [2, max] },
 				},
 				series: [
@@ -110,7 +112,7 @@ function Panel() {
 			} as Omit<uPlot.Options, 'width' | 'height'>;
 		};
 		return <ExportableUplot {...{ options, data: null as any, onCreate: setUpl }} />;
-	}, [query.isLoading, query.data, showGrid, params, interval.start, interval.end]);
+	}, [query.isLoading, query.data, showGrid, params, view.start, view.end]);
 
 	if (query.isError)
 		return (

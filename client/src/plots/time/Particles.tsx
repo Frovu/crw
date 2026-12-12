@@ -1,6 +1,7 @@
 import { type ContextMenuProps } from '../../app/layout';
 import { Checkbox } from '../../components/Checkbox';
 import { usePlot } from '../../events/core/plot';
+import { useSolarState } from '../../events/core/solar';
 import type { EventsPanel } from '../../events/core/util';
 import { basicDataQuery } from '../common/basicPlot';
 import BasicPlot from '../common/BasicPlot';
@@ -68,8 +69,7 @@ function Menu({ params, setParams }: ContextMenuProps<Partial<SatPartParams>>) {
 function Panel() {
 	const params = usePlot<SatPartParams>();
 	const { showParticles, showGrid, showTimeAxis, solarTime } = params;
-	const { interval: sInterv } = useSolarPlot();
-
+	const { view: sInterv } = useSolarState()();
 	// TODO: stretch
 	// const size = useContext(LayoutContext)?.size;
 	// if (!solarTime && params.stretch && size?.width) {

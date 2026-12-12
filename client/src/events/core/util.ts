@@ -79,12 +79,13 @@ export function parseColumnValue(val: string, column: Column) {
 	}
 }
 
-export function valueToString(v: Value) {
+export function valueToString(v: Value, shortDate = false) {
 	if (v instanceof Date)
 		return v
 			.toISOString()
 			.replace(/:\d\d\..+/, '')
-			.replace('T', ' ');
+			.replace('T', ' ')
+			.slice(shortDate ? 5 : 0);
 	if (typeof v !== 'number') return v?.toString() ?? '';
 	if (v !== 0 && (Math.abs(v) < 0.001 || Math.abs(v) > 99999)) return v.toExponential(0);
 	return parseFloat(v.toFixed(Math.max(0, 3 - v.toFixed(0).length))).toString();

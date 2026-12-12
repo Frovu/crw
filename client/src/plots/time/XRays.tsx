@@ -1,5 +1,4 @@
-import { usePlot, type FlareOnset } from '../../events/core/plot';
-import { serializeCoords } from '../../events/core/sourceActions';
+import { usePlot } from '../../events/core/plot';
 import type { EventsPanel } from '../../events/core/util';
 import type { ContextMenuProps } from '../../app/layout';
 import { basicDataQuery } from '../common/basicPlot';
@@ -7,6 +6,7 @@ import BasicPlot from '../common/BasicPlot';
 import { axisDefaults, color, font, scaled } from '../common/plotUtil';
 import uPlot from 'uplot';
 import type { BasicPlotParams } from '../common/types';
+import { useRelevantSolarEvents, useSolarState, type RelEvent } from '../../events/core/solar';
 
 const defaultParams = {
 	solarTime: true,
@@ -25,8 +25,8 @@ export function flaresOnsetsPlugin({
 	focusTime,
 }: {
 	params: BasicPlotParams;
-	flares: FlareOnset[];
-	focusTime: Date;
+	flares: RelEvent[];
+	focusTime?: number;
 }): uPlot.Plugin {
 	const { showMetaInfo, showMetaLabels } = params;
 	const scale = scaled(1);
@@ -49,37 +49,38 @@ export function flaresOnsetsPlugin({
 					let lastX = 0,
 						lastY = 0,
 						lastSrc = '';
-					for (const { time, flare } of flares) {
+					for (const { time, label } of flares) {
+						const [src, cls] = label.split(' ');
 						ctx.stroke();
 						ctx.beginPath();
 						const col =
-							focusTime.getTime() === time.getTime()
+							focusTime === time.getTime() / 86400
 								? 'active'
-								: ['A', 'B', 'C'].includes((flare.class ?? 'A')[0])
+								: ['A', 'B', 'C'].includes((cls ?? 'A')[0])
 									? 'dark'
 									: 'white';
 						ctx.strokeStyle = ctx.fillStyle = color(col);
-						const tm = (flare.peak_time?.getTime() ?? time.getTime()) / 1e3;
+						const tm = time.getTime() / 1e3;
 						const x = u.valToPos(tm, 'x', true);
 						const y = u.valToPos(u.data[1][u.valToIdx(tm)]!, 'xray', true);
 						ctx.moveTo(x, y - px(1));
 						ctx.lineTo(x, y - hl / 2);
 						if (showMetaLabels && x - lastX < w && Math.abs(y - lastY) < px(12)) continue;
-						if (showMetaLabels && x - lastX < w && flare.src !== lastSrc) continue;
+						if (showMetaLabels && x - lastX < w && src !== lastSrc) continue;
 						ctx.lineTo(x, y - hl);
 						if (showMetaLabels) {
 							if (y < px(24)) {
 								ctx.beginPath();
 								ctx.moveTo(x, y - px(2));
 								ctx.lineTo(x - hl / 2, y - px(2));
-								ctx.fillText(serializeCoords(flare), x - hl / 2 - px(2), y + px(8));
+								ctx.fillText(src, x - hl / 2 - px(2), y + px(8));
 							} else {
-								ctx.fillText(serializeCoords(flare), x + px(18), y - hl);
+								ctx.fillText(src, x + px(18), y - hl);
 							}
 						}
 						lastY = y;
 						lastX = x;
-						lastSrc = flare.src;
+						lastSrc = src;
 					}
 					ctx.stroke();
 					ctx.restore();
@@ -92,7 +93,9 @@ export function flaresOnsetsPlugin({
 function Panel() {
 	const params = usePlot<SatXraysParams>();
 	const { showGrid, showShortXrays, solarTime } = params;
-	const { interval: sInterv, flares, focusTime } = useSolarPlot();
+	const { view: sInterv, event } = useSolarState()();
+
+	const { flares } = useRelevantSolarEvents(sInterv);
 
 	const fetchInterval = solarTime ? sInterv : params.fetchInterval;
 	const interval = solarTime ? sInterv : params.interval;
@@ -111,7 +114,7 @@ function Panel() {
 				},
 				options: () => ({
 					padding: [scaled(8), scaled(solarTime ? 6 : 36), 0, 0],
-					plugins: [flaresOnsetsPlugin({ params, flares, focusTime })],
+					plugins: [flaresOnsetsPlugin({ params, flares, focusTime: event?.time })],
 				}),
 				axes: () => [
 					{

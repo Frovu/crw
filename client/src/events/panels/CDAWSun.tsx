@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useContext, useRef, useEffect, type MouseEvent } from 'react';
-import { type ContextMenuProps, LayoutContext, type LayoutContextType, openWindow } from '../../app/layout';
+import { type ContextMenuProps, LayoutContext, type LayoutContextType } from '../../app/layout';
 import { font } from '../../plots/common/plotUtil';
 import { apiGet, dispatchCustomEvent } from '../../util';
 import { serializeCoords } from '../core/sourceActions';

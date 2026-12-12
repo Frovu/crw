@@ -76,7 +76,7 @@ export function computeColumnWidth(column: Column) {
 		case 'enum':
 			return 50;
 		case 'time':
-			return 156;
+			return column.entity.includes('_cmes') || column.entity.includes('flares') ? 106 : 156;
 		case 'text':
 			return 120;
 		case 'integer':

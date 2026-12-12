@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { Input, TextInput, type TextInputProps } from '../../components/Input';
+import { Input, type TextInputProps } from '../../components/Input';
 import { cn } from '../../util';
 import { autoCompVal, trackDefinition, type AutocompleteHint } from './autocomplete';
 import { RefFunctionView } from './CompColumnsReference';

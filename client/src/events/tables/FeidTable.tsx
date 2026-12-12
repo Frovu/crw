@@ -46,6 +46,7 @@ export default function FeidTableView({ size }: { size: Size }) {
 		};
 	}, [columns, markers, data]);
 
+	// eslint-disable-next-line react-hooks/preserve-manual-memoization
 	const withIncludeMarkers = useMemo(() => {
 		if (!params.showIncludeMarkers || !sample?.includes?.length || !samples) return withSampleMarkers;
 

@@ -4,7 +4,6 @@ import { LayoutContext, useNodeExists, type LayoutContextType, type NodeParams }
 import { useEventsDebounced, useEventsState } from './eventsState';
 import { useTable } from './editableTables';
 import { useFeidSample } from './feid';
-import type { EruptiveEvent } from './sourceActions';
 import type { BasicPlotParams } from '../../plots/common/types';
 import { useCrowWindowDebounced, useRealtimeWindow } from '../../crow/core/crowSettings';
 import { paddedInterval } from '../../plots/common/basicPlot';
@@ -14,8 +13,6 @@ import { setCrowCursor } from '../../crow/core/crowState';
 export type Onset = { time: Date; type: string | null; secondary?: boolean; insert?: boolean };
 
 export type MagneticCloud = { start: Date; end: Date };
-
-export type FlareOnset = { time: Date; sources: string[]; flare: EruptiveEvent<'flare'> };
 
 export function usePlot<T = unknown>(): NodeParams<BasicPlotParams & T> {
 	const layout = useContext(LayoutContext) as unknown as LayoutContextType<BasicPlotParams & T>;

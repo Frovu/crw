@@ -166,7 +166,7 @@ export const useSolarState: () => typeof useSolarStore = () => {
 	return useSolarStore;
 };
 
-type RelEvent = {
+export type RelEvent = {
 	time: Date;
 	label: string;
 	important?: boolean;

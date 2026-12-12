@@ -1,24 +1,26 @@
-import { openWindow } from '../../app/layout';
 import { valueToString } from '../core/util';
 import { timeInMargin } from '../../util';
 import { EruptiveEntityMenu, EruptiveEntityTable } from './EruptiveEntityCore';
 import type { MouseEvent } from 'react';
+import { useEventsDebounced } from '../core/eventsState';
+import { Window } from '../../app/LayoutWindow';
+import { SunView } from '../panels/sun/SunView';
+import { useLayoutContext, type ContextMenuProps } from '../../app/layout';
 
-function CMEMenu() {
-	const openEnlil = (e: MouseEvent) => {
-		const params = { type: 'Sun View', mode: 'WSA-ENLIL' } as any;
-		openWindow({ x: e.clientX - 200, y: e.clientY - 200, w: 800, h: 400, params, unique: 'enlil-view' });
-	};
+type CMEParams = {
+	showLasco: boolean;
+	showStereo: boolean;
+};
 
+function CMEMenu({ Checkbox }: ContextMenuProps<CMEParams>) {
 	return (
 		<>
 			<EruptiveEntityMenu entity="cme" />
-			<button className="TextButton" onClick={openEnlil}>
-				Open ENLIL view
-			</button>
+			<Checkbox k="showLasco" label="Show LASCO view" />
+			<Checkbox k="showStereo" label="Show STEREO view" />
 			<div className="separator" />
-			<a className="flex gap-3" href="https://cdaw.gsfc.nasa.gov/CME_list/" target="_blank" rel="noreferrer">
-				LASCO Catalogue
+			<a className="flex gap-3" href="http://cdaw.gsfc.nasa.gov/CME_list/" target="_blank" rel="noreferrer">
+				LASCO Catalog
 			</a>
 		</>
 	);
@@ -46,26 +48,41 @@ function ICMEMenu() {
 }
 
 function CMEPanel() {
+	const { params } = useLayoutContext<CMEParams>();
+	const { showLasco, showStereo } = params;
+	const cursor = useEventsDebounced('cursor');
 	return (
-		<EruptiveEntityTable
-			entity="cme"
-			rowColorCallback={({ event: cme, erupt, feid }) => {
-				const linkedEvents = cme.linked_events?.split?.(',');
-				const linked = linkedEvents?.find(
-					(lnk) =>
-						(lnk.includes('GST') || lnk.includes('IPS')) &&
-						timeInMargin(feid.time, new Date(lnk.slice(0, 19) + 'Z'), 8 * 36e5),
-				);
+		<>
+			{showLasco && cursor?.entity === 'cme' && (
+				<Window id="lasco" params={{ sunSource: 'LASCO_C2' }} keepAspectRatio>
+					<SunView.Panel />
+				</Window>
+			)}
+			{showStereo && cursor?.entity === 'cme' && (
+				<Window id="stereo" params={{ sunSource: 'COR2_A' }} keepAspectRatio>
+					<SunView.Panel />
+				</Window>
+			)}
+			<EruptiveEntityTable
+				entity="cme"
+				rowColorCallback={({ event: cme, erupt, feid }) => {
+					const linkedEvents = cme.linked_events?.split?.(',');
+					const linked = linkedEvents?.find(
+						(lnk) =>
+							(lnk.includes('GST') || lnk.includes('IPS')) &&
+							timeInMargin(feid.time, new Date(lnk.slice(0, 19) + 'Z'), 8 * 36e5),
+					);
 
-				if (linked) return 'text-orange';
+					if (linked) return 'text-orange';
 
-				const cmeTime = erupt?.cme_time ?? feid.cme_time;
-				const nearCme = cmeTime && timeInMargin(cme.time, cmeTime, 6e5);
+					const cmeTime = erupt?.cme_time ?? feid.cme_time;
+					const nearCme = cmeTime && timeInMargin(cme.time, cmeTime, 6e5);
 
-				return nearCme ? 'text-orange' : null;
-			}}
-			cellContent={valueToString}
-		/>
+					return nearCme ? 'text-orange' : null;
+				}}
+				cellContent={(v) => valueToString(v, true)}
+			/>
+		</>
 	);
 }
 
@@ -91,7 +108,7 @@ function FLRPanel() {
 				return linkedToCme ? 'text-orange' : null;
 			}}
 			cellContent={(val, column) => {
-				const str = valueToString(val);
+				const str = valueToString(val, true);
 				return ['peak', 'end'].includes(column.name) ? str.split(' ')[1] : str;
 			}}
 		/>
@@ -108,7 +125,7 @@ function ICMEPanel() {
 
 				return startClose || mcClose ? 'text-orange' : null;
 			}}
-			cellContent={valueToString}
+			cellContent={(v) => valueToString(v)}
 		/>
 	);
 }

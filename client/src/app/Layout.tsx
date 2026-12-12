@@ -1,6 +1,6 @@
-import { useRef, useState, useContext, useEffect } from 'react';
+import { useRef, useState, useContext, useEffect, useMemo } from 'react';
 import { clamp, useEventListener, useSize, type Size } from '../util';
-import { getApp, openContextMenu } from './app';
+import { getApp, logError, openContextMenu } from './app';
 import {
 	useLayoutsStore,
 	useLayout,
@@ -8,120 +8,20 @@ import {
 	LayoutContext,
 	setNodeParams,
 	gapSize,
-	type LayoutsMenuDetails,
 	splitNode,
 	resetLayoutsState,
 	AppLayoutContext,
 	type AppLayoutProps,
-	setWindowParams,
-	closeWindow,
-	moveWindow,
 	type Panel,
 	type NodeParams,
 	type ContextMenuProps,
+	type LayoutsMenuDetails,
 } from './layout';
 import { CatchErrors } from '../components/CatchErrors';
 import ContextMenu from './ContextMenu';
 import { Checkbox } from '../components/Checkbox';
-import { Button, CloseButton } from '../components/Button';
+import { Button } from '../components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/Select';
-
-function Window({ id }: { id: string }) {
-	const { panels } = useContext(AppLayoutContext);
-	const { params: rawParams, ...pos } = useLayoutsStore((st) => st.windows[id]) ?? {};
-	const size = { height: pos.h, width: pos.w };
-	const panel: Panel<object> | undefined = panels[rawParams.type ?? ''];
-
-	const drag = useRef<null | { pos: typeof pos; x: number; y: number; resize?: string }>(null);
-
-	useEventListener('mousemove', (e) => {
-		if (!drag.current) return;
-		const {
-			pos: { x, y, w, h },
-			x: sx,
-			y: sy,
-			resize,
-		} = drag.current;
-		const cx = e.clientX,
-			cy = e.clientY;
-		if (!resize)
-			return moveWindow(id, {
-				x: x + cx - sx,
-				y: y + cy - sy,
-			});
-		if (resize === 'nw')
-			return moveWindow(id, {
-				x: x + cx - sx,
-				y: y + cy - sy,
-				w: w + sx - cx,
-				h: h + sy - cy,
-			});
-		if (resize === 'sw')
-			return moveWindow(id, {
-				x: x + cx - sx,
-				w: w + sx - cx,
-				h: h + cy - sy,
-			});
-		if (resize === 'se')
-			return moveWindow(id, {
-				w: w + cx - sx,
-				h: h + cy - sy,
-			});
-	});
-
-	useEventListener('mouseup', () => {
-		drag.current = null;
-	});
-
-	if (!panel) {
-		relinquishNode(id);
-		return null;
-	}
-
-	const params = { ...panel.defaultParams, ...rawParams };
-
-	return (
-		<div
-			className="fixed z-3 bg-bg p-[1px] border"
-			style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h }}
-			onDoubleClick={() => closeWindow(id)}
-			onMouseDown={(e) => {
-				drag.current = { pos, x: e.clientX, y: e.clientY };
-			}}
-			onContextMenu={openContextMenu('layout', { nodeId: id, window: { ...params } })}
-		>
-			<LayoutContext.Provider
-				value={{ id, size, params, panel, isWindow: true, setParams: (para) => setWindowParams(id, para) }}
-			>
-				<CatchErrors>
-					<panel.Panel />
-				</CatchErrors>
-			</LayoutContext.Provider>
-			<CloseButton className="absolute z-4 -top-[1px] -right-[1px] bg-bg border" onClick={() => closeWindow(id)} />
-			<div
-				style={{ position: 'absolute', cursor: 'nw-resize', zIndex: 4, top: -4, left: -4, width: 16, height: 16 }}
-				onMouseDown={(e) => {
-					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'nw' };
-					e.stopPropagation();
-				}}
-			/>
-			<div
-				style={{ position: 'absolute', cursor: 'sw-resize', zIndex: 4, bottom: -4, left: -4, width: 16, height: 16 }}
-				onMouseDown={(e) => {
-					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'sw' };
-					e.stopPropagation();
-				}}
-			/>
-			<div
-				style={{ position: 'absolute', cursor: 'se-resize', zIndex: 4, bottom: -4, right: -4, width: 16, height: 16 }}
-				onMouseDown={(e) => {
-					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'se' };
-					e.stopPropagation();
-				}}
-			/>
-		</div>
-	);
-}
 
 function Item({ id, size }: { id: string; size: Size }) {
 	const { panels } = useContext(AppLayoutContext);
@@ -130,38 +30,42 @@ function Item({ id, size }: { id: string; size: Size }) {
 	const item = items[id];
 	const panel: Panel<object> | undefined = panels[item?.type ?? ''];
 	if (!item || (item.type && !panel)) {
-		console.log('uknown item type: ', item?.type, id);
+		logError('uknown item type: ' + item?.type);
 		relinquishNode(id);
-		return null;
 	}
-	const params = { ...panel?.defaultParams, ...item };
+	const params = { ...panel?.defaultParams, ...item! };
 
-	return (
-		item && (
-			<div
-				id={'node:' + id}
-				style={{ ...size, position: 'relative', overflow: 'clip' }}
-				onContextMenu={openContextMenu('layout', { nodeId: id })}
-				onMouseDown={(e) => e.ctrlKey && startDrag(id)}
-				onMouseEnter={() => dragOver(id)}
-				onMouseUp={() => finishDrag()}
-			>
-				{panel && (
-					<LayoutContext.Provider value={{ id, size, params, panel, setParams: (para) => setNodeParams(id, para) }}>
-						<CatchErrors>
-							<panel.Panel />
-						</CatchErrors>
-					</LayoutContext.Provider>
-				)}
-				{!item.type && (
-					<div className="center border p-2 text-sm flex flex-col gap-1">
-						<CatchErrors>
-							<LayoutContextMenu id={id} />
-						</CatchErrors>
-					</div>
-				)}
-			</div>
-		)
+	return useMemo(
+		() =>
+			item && (
+				<div
+					id={'node:' + id}
+					style={{ ...size, position: 'relative', overflow: 'clip' }}
+					onContextMenu={openContextMenu('layout', { nodeId: id })}
+					onMouseDown={(e) => e.ctrlKey && startDrag(id)}
+					onMouseEnter={() => dragOver(id)}
+					onMouseUp={() => finishDrag()}
+				>
+					{panel && (
+						<LayoutContext.Provider
+							value={{ id, size, params, panel, setParams: (para) => setNodeParams(id, para) }}
+						>
+							<CatchErrors>
+								<panel.Panel />
+							</CatchErrors>
+						</LayoutContext.Provider>
+					)}
+					{!item.type && (
+						<div className="center border p-2 text-sm flex flex-col gap-1">
+							<CatchErrors>
+								<LayoutContextMenu id={id} />
+							</CatchErrors>
+						</div>
+					)}
+				</div>
+			),
+		// eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
+		[id, JSON.stringify(size), JSON.stringify(item)],
 	);
 }
 
@@ -219,16 +123,14 @@ function Node({ id, size }: { id: string; size: Size }) {
 export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?: LayoutsMenuDetails }) {
 	const { panels } = useContext(AppLayoutContext);
 	const { items, tree } = useLayout();
-	const windows = useLayoutsStore((st) => st.windows);
 	const id = argId ?? detail?.nodeId;
 
 	if (!id) return null;
 
-	const window = detail?.window && windows[id].params;
 	const item = items[id];
-	const type = (window ? window.type : item?.type) ?? null;
+	const type = item?.type ?? null;
 	const panel: Panel<object> | undefined = panels[type ?? ''];
-	const params: NodeParams<{ [k: string]: any }> = { type, ...panel?.defaultParams, ...(window ?? item) };
+	const params: NodeParams<{ [k: string]: any }> = { type, ...panel?.defaultParams, ...item };
 
 	const cb: ContextMenuProps<object>['Checkbox'] = ({ k, ...props }) => (
 		<Checkbox {...props} checked={params[k]} onCheckedChange={(val) => setNodeParams(id, { [k]: val })} />
@@ -261,19 +163,8 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 					</SelectContent>
 				</Select>
 			)}
-			{type && !window && <div className="separator" />}
-			{window && panel?.Menu && (
-				<panel.Menu
-					{...{
-						nodeId: id,
-						params,
-						setParams: (para) => setWindowParams(id, para),
-						set: (key, val) => setWindowParams(id, { [key]: val }),
-						Checkbox: cb,
-					}}
-				/>
-			)}
-			{!window && panel?.Menu && (
+			{type && <div className="separator" />}
+			{panel?.Menu && (
 				<panel.Menu
 					{...{
 						nodeId: id,
@@ -285,7 +176,7 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 				/>
 			)}
 			{item && <div className="separator" />}
-			{!window && (!item || type) && (
+			{(!item || type) && (
 				<>
 					{!type && <Button onClick={() => splitNode(id, 'row', true, dupable)}>Split left</Button>}
 					{<Button onClick={() => splitNode(id, 'row', false, dupable)}>Split right</Button>}
@@ -300,7 +191,6 @@ export function LayoutContextMenu({ id: argId, detail }: { id?: string; detail?:
 
 export default function AppLayout(props: AppLayoutProps<any>) {
 	const startDrag = useLayoutsStore((st) => st.startDrag);
-	const windows = useLayoutsStore((st) => st.windows);
 	const [container, setContainer] = useState<HTMLDivElement | null>(null);
 	const size = useSize(container);
 
@@ -326,9 +216,6 @@ export default function AppLayout(props: AppLayoutProps<any>) {
 				<CatchErrors>
 					<Node {...{ size, id: 'root' }} />
 				</CatchErrors>
-				{Object.keys(windows).map((wid) => (
-					<Window key={wid} id={wid} />
-				))}
 			</AppLayoutContext.Provider>
 		</div>
 	);
