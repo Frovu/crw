@@ -1,7 +1,7 @@
-import { useContext, useMemo, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { CloseButton } from '../components/Button';
 import { CatchErrors } from '../components/CatchErrors';
-import { useEventListener } from '../util';
+import { clamp, useEventListener } from '../util';
 import { openContextMenu } from './app';
 import { moveWindow, LayoutContext, useLayout } from './layout';
 
@@ -33,41 +33,47 @@ export function Window({
 
 	const drag = useRef<null | { pos: typeof pos; x: number; y: number; resize?: string }>(null);
 
+	useEffect(() => {
+		if (pos.x > window.innerWidth - 20 || pos.y > window.innerHeight - 40)
+			moveWindow(parentId, id, { x: 0, y: 0, w: 240, h: 240 });
+	});
+
 	useEventListener('mousemove', (e) => {
 		if (!drag.current) return;
 		const { pos, x: sx, y: sy, resize } = drag.current;
 		const { x, y, w, h } = pos;
+		const ww = window.innerWidth;
+		const wh = window.innerHeight - 25;
 		const cx = e.clientX;
 		const cy = e.clientY;
+		const minsz = 160;
 
 		const mov = (ps: Partial<typeof pos>) => {
 			const npos = { ...pos, ...ps };
-			if (keepAspectRatio) npos.w = npos.h = Math.max(npos.w, npos.h);
+			if (keepAspectRatio && (ps.w || ps.h)) {
+				const sz = Math.max(ps.w ?? 0, ps.h ?? 0, minsz);
+				npos.w = npos.h = Math.min(sz, ww - x, wh - y);
+			}
 			moveWindow(parentId, id, npos);
 		};
 
 		if (!resize)
 			mov({
-				x: x + cx - sx,
-				y: y + cy - sy,
+				x: clamp(0, ww - w, x + cx - sx),
+				y: clamp(0, wh - h, y + cy - sy),
 			});
-		else if (resize === 'nw')
+		else if (resize === 's')
 			mov({
-				x: x + cx - sx,
-				y: y + cy - sy,
-				w: w + sx - cx,
-				h: h + sy - cy,
+				h: clamp(minsz, wh - y, h + cy - sy),
 			});
-		else if (resize === 'sw')
+		else if (resize === 'e')
 			mov({
-				x: x + cx - sx,
-				w: w + sx - cx,
-				h: h + cy - sy,
+				w: clamp(minsz, ww - x, w + cx - sx),
 			});
 		else if (resize === 'se')
 			mov({
-				w: w + cx - sx,
-				h: h + cy - sy,
+				w: clamp(minsz, ww - x, w + cx - sx),
+				h: clamp(minsz, wh - y, h + cy - sy),
 			});
 	});
 
@@ -80,7 +86,7 @@ export function Window({
 
 	return (
 		<div
-			className="fixed z-3 bg-bg p-[1px] border "
+			className="fixed z-10 bg-bg p-[1px] border []"
 			style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h }}
 			onDoubleClick={onClose}
 			onContextMenu={openContextMenu('layout', { nodeId: parentId })}
@@ -91,23 +97,26 @@ export function Window({
 			<LayoutContext.Provider value={ctx}>
 				<CatchErrors>{children}</CatchErrors>
 			</LayoutContext.Provider>
-			{onClose && <CloseButton className="absolute z-20 -top-[1px] -right-[1px] bg-bg border" onClick={onClose} />}
+			{onClose && <CloseButton className="absolute z-15 -top-[1px] -right-[1px] bg-bg border" onClick={onClose} />}
 			<div
-				style={{ position: 'absolute', cursor: 'nw-resize', zIndex: 4, top: -4, left: -4, width: 16, height: 16 }}
+				className="absolute z-11"
+				style={{ cursor: 's-resize', bottom: -4, left: 0, width: pos.w, height: 12 }}
 				onMouseDown={(e) => {
-					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'nw' };
+					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 's' };
 					e.stopPropagation();
 				}}
 			/>
 			<div
-				style={{ position: 'absolute', cursor: 'sw-resize', zIndex: 4, bottom: -4, left: -4, width: 16, height: 16 }}
+				className="absolute z-11"
+				style={{ cursor: 'e-resize', top: 0, right: -4, width: 12, height: pos.h }}
 				onMouseDown={(e) => {
-					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'sw' };
+					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'e' };
 					e.stopPropagation();
 				}}
 			/>
 			<div
-				style={{ position: 'absolute', cursor: 'se-resize', zIndex: 4, bottom: -4, right: -4, width: 16, height: 16 }}
+				className="absolute z-11"
+				style={{ cursor: 'se-resize', bottom: -4, right: -4, width: 16, height: 16 }}
 				onMouseDown={(e) => {
 					drag.current = { pos, x: e.clientX, y: e.clientY, resize: 'se' };
 					e.stopPropagation();

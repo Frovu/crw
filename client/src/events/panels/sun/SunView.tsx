@@ -143,7 +143,6 @@ export function Panel() {
 	}, [source]);
 
 	const noData = isReady && !queries.find((q) => q.data);
-	if (sunSource === 'LASCO_C2') console.log(source.src);
 
 	return (
 		<>
@@ -156,7 +155,7 @@ export function Panel() {
 				/>
 			)}
 			<video ref={videoRef} playsInline className="absolute inset-[1px] size-[calc(100%-2px)] object-left-top" />
-			<div className="max-w-full z-5 max-h-full aspect-square relative">
+			<div className="max-w-full z-2 max-h-full aspect-square relative">
 				{source.src && (
 					<div ref={gapMsgRef} className="bg-bg/50 size-full invisible relative">
 						<div className="center">DATA GAP</div>
@@ -167,7 +166,7 @@ export function Panel() {
 			</div>
 			<canvas
 				ref={setOverlay}
-				className="absolute z-10 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
+				className="absolute z-3 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
 			/>
 		</>
 	);

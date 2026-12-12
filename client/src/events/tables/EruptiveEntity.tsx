@@ -48,18 +48,28 @@ function ICMEMenu() {
 }
 
 function CMEPanel() {
-	const { params } = useLayoutContext<CMEParams>();
+	const { params, setParams } = useLayoutContext<CMEParams>();
 	const { showLasco, showStereo } = params;
 	const cursor = useEventsDebounced('cursor');
 	return (
 		<>
 			{showLasco && cursor?.entity === 'cme' && (
-				<Window id="lasco" params={{ sunSource: 'LASCO_C2' }} keepAspectRatio>
+				<Window
+					id="lasco"
+					params={{ sunSource: 'LASCO_C2' }}
+					keepAspectRatio
+					onClose={() => setParams({ showLasco: false })}
+				>
 					<SunView.Panel />
 				</Window>
 			)}
 			{showStereo && cursor?.entity === 'cme' && (
-				<Window id="stereo" params={{ sunSource: 'COR2_A' }} keepAspectRatio>
+				<Window
+					id="stereo"
+					params={{ sunSource: 'COR2_A' }}
+					keepAspectRatio
+					onClose={() => setParams({ showStereo: false })}
+				>
 					<SunView.Panel />
 				</Window>
 			)}
