@@ -4,8 +4,8 @@ import { sourceLinks } from '../../api';
 import { openContextMenu } from '../../app/app';
 import { LayoutContext } from '../../app/layout';
 import { useCurrentFeidSources, useEventsState, type FeidSource } from '../core/eventsState';
-import { getTable, makeChange } from '../core/editableTables';
-import { Button } from '../../components/Button';
+import { deleteEvent, getTable, makeChange } from '../core/editableTables';
+import { Button, CloseButton } from '../../components/Button';
 
 const INFL_COL = 'cr_influence';
 
@@ -56,8 +56,7 @@ export default function SourcesList() {
 				const isActive = srcId === modifySourceId;
 
 				const clr = (what: keyof typeof sourceLinks | 'chimera') => {
-					const isSet =
-						what === 'chimera' ? src.ch?.chimera_id : (src.erupt ?? (src.ch as any))?.[sourceLinks[what][0]];
+					const isSet = what === 'chimera' ? src.ch?.chimera_id : (src.erupt ?? (src.ch as any))?.[sourceLinks[what][0]];
 					return cn(isSet && 'text-green bg-green/20');
 				};
 
@@ -83,6 +82,9 @@ export default function SourcesList() {
 										<td width={60} className={clr('chimera')}>
 											CHIMR
 										</td>
+										<td width={20} className="min-w-4 relative">
+											<CloseButton className="absolute inset-0.5" onClick={() => deleteEvent('feid_sources', srcId)} />
+										</td>
 									</tr>
 								)}
 								{src.erupt && (
@@ -102,7 +104,12 @@ export default function SourcesList() {
 										<td width={36} className={clr('legacy_noaa_flares')}>
 											NOA
 										</td>
-										<td width={36}></td>
+										<td width={36} className="relative">
+											<CloseButton
+												className="absolute top-0.5 right-0.5"
+												onClick={() => deleteEvent('feid_sources', srcId)}
+											/>
+										</td>
 									</tr>
 								)}
 								{src.erupt && (

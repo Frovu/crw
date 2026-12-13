@@ -41,10 +41,10 @@ def _prepare_roi(frame, height, source):
 		'AIA_193': 93,
 		'LASCO_C2': 182,
 		'SUVI_195': 112,
-		'EUVI_A_195': 186,
-		'COR2_A': 231
+		'EUVI_A_195': 184,
+		'COR2_A': 230
 	}.get(source, 100) + 77
-	roi = frame[height - 35 : height - 24, offset + (4 if binary else 1): offset + (58 if binary else 60)]
+	roi = frame[height - 35 : height - 24, offset + (4 if binary else 0): offset + (58 if binary else 60)]
 
 	# if binary: roi = roi [8:-8,:]
 	gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
@@ -92,7 +92,7 @@ def parse_timestamps(
 	timestamps: list[int | None] = [None for t in times]
 
 	base = int(date.timestamp())
-	max_interp_gap = 25 * 60
+	max_interp_gap = 40 * 60
 	min_cadence = 600 if source in ['LASCO_C2', 'COR2_A'] else 150
 
 	last = -9999
@@ -108,7 +108,6 @@ def parse_timestamps(
 
 		timestamps[i] = base + tst
 		last = tst
-
 
 	for i, tst in enumerate(timestamps[1:-1]):
 		prev, aft = timestamps[i], timestamps[i + 2]
@@ -127,11 +126,10 @@ def parse_timestamps(
 				if tn is not None: break
 				gap_len += 1
 			if not gap_len or i + gap_len >= len(timestamps): continue
-			gap_diff = timestamps[i + gap_len] - timestamps[i - 1]
-			print(gap_len, gap_diff / lasco_cadence - 1)
+			gap_diff = timestamps[i + gap_len] - timestamps[i - 1] # type: ignore
 			if abs(gap_diff / lasco_cadence - 1 - gap_len) > .5: continue
 			for gi in range(gap_len + 1):
-				timestamps[i + gi] = timestamps[i - 1] + (gi + 1) * lasco_cadence
+				timestamps[i + gi] = timestamps[i - 1] + (gi + 1) * lasco_cadence # type: ignore
 
 	# print()
 	# for i, t in enumerate(timestamps):

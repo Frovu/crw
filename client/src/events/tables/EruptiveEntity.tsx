@@ -73,8 +73,9 @@ function CMEPanel() {
 
 					const cmeTime = erupt?.cme_time ?? feid.cme_time;
 					const nearCme = cmeTime && timeInMargin(cme.time, cmeTime, 6e5);
+					const nearFlr = cme.src === 'LSC' && erupt?.flr_start && timeInMargin(cme.time, erupt.flr_start, 36e5);
 
-					return nearCme ? 'text-orange' : null;
+					return nearCme || nearFlr ? 'text-orange' : null;
 				}}
 				cellContent={(v) => valueToString(v, true)}
 			/>

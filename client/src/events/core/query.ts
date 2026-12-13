@@ -4,9 +4,10 @@ import { apiGet } from '../../util';
 import { editableTables, setRawData, tableRowAsDict, type EditableTable, type TableRow } from './editableTables';
 import { compoundTables, type EruptiveEvent } from './sourceActions';
 import { logError, logMessage } from '../../app/app';
+import { useMemo } from 'react';
 
 const tablesColumnOrder = {
-	flare: ['class', 'lat', 'lon', 'start_time', 'active_region', 'peak_time', 'end_time'],
+	flare: ['class', 'start_time', 'lat', 'lon', 'active_region', 'peak_time', 'end_time'],
 	cme: ['time', 'speed', 'lat', 'lon', 'angular_width', 'central_angle', 'enlil_id', 'note'],
 	icme: ['time'],
 	sources_erupt: ['flr_start', 'cme_time', 'lat', 'lon', 'active_region', 'coords_source', 'cme_speed', 'flr_source', 'cme_source'],
@@ -41,7 +42,7 @@ async function fetchTable(entity: keyof Tables, chlog?: boolean) {
 
 		return { columns, data, changelog };
 	} catch (e) {
-		console.error(e)
+		console.error(e);
 		logError(`Fetching ${entity}: ${e}`);
 		throw e;
 	}
@@ -84,7 +85,8 @@ export function useCompoundTable<T extends keyof typeof compoundTables>(which: T
 		},
 		throwOnError: true,
 	});
-	return query.data && { ...query.data, query };
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	return useMemo(() => query.data && { ...query.data, query }, [query.data]);
 }
 
 export function useTableDataQuery(tbl: keyof Tables, soft = false) {

@@ -99,12 +99,7 @@ export const useSolarState: () => typeof useSolarStore = () => {
 
 	// eslint-disable-next-line @tanstack/query/exhaustive-deps
 	useQuery({
-		queryKey: [
-			'solarState',
-			cmes?.query.dataUpdatedAt,
-			flrs?.query.dataUpdatedAt,
-			JSON.stringify([erupt, cursor, feidTime, plotOffsetSolar]),
-		],
+		queryKey: ['solarState', cmes?.query.dataUpdatedAt, flrs?.query.dataUpdatedAt, JSON.stringify([erupt, cursor, feidTime, plotOffsetSolar])],
 		queryFn: () => {
 			const event: SolarEventInfo | null = (() => {
 				const cme = (() => {
@@ -149,12 +144,7 @@ export const useSolarState: () => typeof useSolarStore = () => {
 				state.event = event;
 				state.eventView = event && eventView;
 				state.cmeExpectedView = cmeExpectedView;
-				if (
-					!state.view ||
-					!state.userView ||
-					state.view.start !== state.userView.start ||
-					state.view.end !== state.userView.end
-				)
+				if (!state.view || !state.userView || state.view.start !== state.userView.start || state.view.end !== state.userView.end)
 					state.view = state.eventView ?? cmeExpectedView;
 				initSolarCursor(state);
 			});
@@ -195,7 +185,6 @@ export const useRelevantSolarEvents = (view: Interval | null) => {
 			if (lon == null || flux < 100) continue;
 			if (flux < 1000 && Math.abs(lon) > 45) continue;
 			if (src === 'NOA' && lon === 0) continue;
-			if (eru.find((e) => erupts.entry(e).flr_start?.getTime() === time.getTime())) continue;
 			const important = (Math.abs(lon) < 50 && flux >= 500) || Math.abs(lon) < 20;
 			const rnd = Math.round(flux / 100) * 100;
 			const label = rnd < 1000 ? 'M' + (rnd / 100).toFixed() : 'X' + (rnd / 1000).toFixed();
@@ -207,7 +196,7 @@ export const useRelevantSolarEvents = (view: Interval | null) => {
 			const { time, angular_width: width, src, lon, speed } = cmes!.entry(row);
 			if (src !== 'DKI' && src !== 'LSC') continue;
 			if (src === 'DKI' && (lon == null || Math.abs(lon) > 60)) continue;
-			if (src === 'LSC' && (width ?? 0) < 50) continue;
+			if (src === 'LSC' && ((width ?? 0) < 50 || (width == 360 && lon == null))) continue;
 			if (lon != null && Math.abs(lon) > 80) continue;
 			const label = src === 'DKI' ? 'D' : width === 360 ? 'H' : 'L';
 			const important = (speed ?? 0) > 800 || label === 'H';

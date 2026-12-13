@@ -2,13 +2,13 @@ import { useEffect, type RefObject } from 'react';
 import { font, color } from '../../../plots/common/plotUtil';
 import { getSolarCursor, useSolarStore } from '../../core/solar';
 import { serializeCoords } from '../../core/sourceActions';
-import { prettyDate } from '../../../util';
+import { dispatchCustomEvent, prettyDate } from '../../../util';
 import type { sunSources } from '../../../api';
 
 const sz = 1000;
 const sz2 = sz / 2;
 const rs = 460;
-const { PI, sin, cos } = Math;
+const { PI, sin, cos, round } = Math;
 const deg2rad = PI / 180;
 
 export function computeSolarTilt(timestamp: number) {
@@ -170,13 +170,53 @@ export function useSolarOverlay(
 			}
 		};
 
+		const onMouse = (e: MouseEvent) => {
+			const { event } = useSolarStore.getState();
+			if (!e.ctrlKey || !event) return;
+			const cursor = getSolarCursor();
+
+			const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
+
+			const scl = sz / rect.width;
+			const x = ((e.clientX - rect.x) * scl - sz2) / rs;
+			const y = (sz2 - (e.clientY - rect.y) * scl) / rs;
+
+			console.log(x);
+			const r2 = x * x + y * y;
+			if (r2 > 1) return null;
+			const z = Math.sqrt(1 - r2);
+
+			const b0 = computeSolarTilt(getSolarCursor());
+			const y0 = y * cos(b0) + z * sin(b0);
+			const z0 = -y * sin(b0) + z * cos(b0);
+
+			const latRad = Math.asin(Math.max(-1, Math.min(1, y0)));
+			const rotatedLonRad = Math.atan2(x, z0);
+
+			const lat = latRad / deg2rad;
+			const rotatedLon = rotatedLonRad / deg2rad;
+
+			const dtDays = (cursor - event.time) / 86400;
+			const synodicDegPerDay = 13.1988 - 2.0 * sin(latRad) ** 2;
+			const lon = rotatedLon - dtDays * synodicDegPerDay;
+
+			dispatchCustomEvent('setSolarCoordinates', {
+				time: new Date(round(cursor - 3000) * 1e3),
+				lat: round(lat),
+				lon: round(lon),
+			});
+			e.stopPropagation();
+		};
+
 		const drawFrame = (now: number) => {
 			draw(now);
 			frame = requestAnimationFrame(drawFrame);
 		};
 		let frame = requestAnimationFrame(drawFrame);
+		canvas.addEventListener('mousedown', onMouse);
 		return () => {
 			cancelAnimationFrame(frame);
+			canvas.removeEventListener('mousedown', onMouse);
 		};
 	}, [canvas, source, videoRef]);
 }

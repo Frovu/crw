@@ -24,12 +24,7 @@ function Menu({ params: { sunSource }, nodeId, set }: ContextMenuProps<Params>) 
 		<>
 			<div className="flex gap-1 items-center pr-0.5 pl-8">
 				Src:
-				<SimpleSelect
-					className="bg-input-bg"
-					value={sunSource}
-					onChange={(val) => set('sunSource', val)}
-					options={sunSources}
-				/>
+				<SimpleSelect className="bg-input-bg" value={sunSource} onChange={(val) => set('sunSource', val)} options={sunSources} />
 			</div>
 			<div className="separator" />
 			<Button onClick={() => exportSunMovieFrame(nodeId)}>Open frame image</Button>
@@ -164,10 +159,7 @@ export function Panel() {
 				{(!isReady || (!noData && !source.src)) && <div className="center text-dark">LOADING...</div>}
 				{noData && <div className="center">NO DATA</div>}
 			</div>
-			<canvas
-				ref={setOverlay}
-				className="absolute z-3 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square"
-			/>
+			<canvas ref={setOverlay} className="absolute z-3 inset-[1px] max-w-[calc(100%-2px)] max-h-[calc(100%-2px)] aspect-square" />
 		</>
 	);
 }
