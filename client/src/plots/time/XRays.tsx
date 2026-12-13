@@ -53,12 +53,7 @@ export function flaresOnsetsPlugin({
 						const [src, cls] = label.split(' ');
 						ctx.stroke();
 						ctx.beginPath();
-						const col =
-							focusTime === time.getTime() / 86400
-								? 'active'
-								: ['A', 'B', 'C'].includes((cls ?? 'A')[0])
-									? 'dark'
-									: 'white';
+						const col = focusTime === time.getTime() / 86400 ? 'active' : ['A', 'B', 'C'].includes((cls ?? 'A')[0]) ? 'dark' : 'white';
 						ctx.strokeStyle = ctx.fillStyle = color(col);
 						const tm = time.getTime() / 1e3;
 						const x = u.valToPos(tm, 'x', true);
@@ -123,10 +118,7 @@ function Panel() {
 						fullLabel: 'X-Ray, W/m²',
 						distr: 3,
 						gap: scaled(4),
-						values: (u, vals) =>
-							vals.map((v) =>
-								Math.log10(v) % 1 === 0 ? (['A', 'B', 'C', 'M', 'X'][Math.log10(v) + 8] ?? '') : '',
-							),
+						values: (u, vals) => vals.map((v) => (Math.log10(v) % 1 === 0 ? (['A', 'B', 'C', 'M', 'X'][Math.log10(v) + 8] ?? '') : '')),
 					},
 				],
 				series: () => [

@@ -2,7 +2,7 @@
 import numpy as np
 
 from events.columns.functions.common import TYPE, DTYPE, Value, ArgDef, Function, sql_to_value_dtype
-from events.columns.context import ComputationContext, SRC_COL_ORDERING_OPTIONS, SRC_COL_ENTITY_OPTIONS
+from events.columns.context import ComputationContext, SRC_COL_ORDERING_OPTIONS, SRC_COL_ENTITY_OPTIONS, np_dtype
 from events.columns.series import find_series
 from events.table_structure import ALL_TABLES, E_FEID, INFLUENCE_ENUM, E_SOURCE_CH, E_SOURCE_ERUPT, get_col_by_name
 
@@ -96,9 +96,29 @@ class GetSourceCount(Function):
 
 		return Value(TYPE.COLUMN, DTYPE.INT, data)
 
+class Coalesce(Function):
+	def __init__(self) -> None:
+		super().__init__('col', [
+			ArgDef('val1', [TYPE.COLUMN, TYPE.SERIES], list(DTYPE)),
+			ArgDef('val2', list(TYPE), list(DTYPE), default='.'),
+			ArgDef('val3', list(TYPE), list(DTYPE), default='.'),
+			ArgDef('val4', list(TYPE), list(DTYPE), default='.'),
+			ArgDef('val5', list(TYPE), list(DTYPE), default='.')
+		], 'return first non-null value')
+
+	def __call__(self, args: tuple[Value, ...], ctx: ComputationContext) -> Value:
+		super().validate(args)
+
+		values = np.stack([np.full_like(args[0].value, a.value) if a.type == TYPE.LITERAL else a.value for a in args])
+		first_idx = np.argmin(np.isnan(values) if args[0].dtype != DTYPE.TEXT else values == None, axis=0)
+		result = values[first_idx, np.arange(values.shape[1])]
+
+		return Value(args[0].type, args[0].dtype, result)
+	
 functions = {
 	'col': GetColumn(),
 	'ser': GetSeries(),
 	'scol': GetSourceColumn(),
 	'scnt': GetSourceCount(),
+	'coalesce': Coalesce()
 }

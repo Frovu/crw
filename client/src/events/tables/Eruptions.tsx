@@ -15,7 +15,7 @@ import {
 	type EruptSrcLabel,
 } from '../core/sourceActions';
 import { binarySearch, prettyDate, useEventListener } from '../../util';
-import { deleteEvent, makeSourceChanges, useTable, type TableValue } from '../core/editableTables';
+import { deleteEvent, makeChange, makeSourceChanges, useTable, type TableValue } from '../core/editableTables';
 import { sourceLabels, sourceLinks, type Tables } from '../../api';
 import { useCompoundTable } from '../core/query';
 import { Button } from '../../components/Button';
@@ -50,11 +50,7 @@ function switchMainCME(erupt: Tables['sources_erupt'], cme: EruptiveEvent<'cme'>
 	makeSourceChanges('sources_erupt', erupt);
 }
 
-function switchCoordsSrc(
-	erupt: Tables['sources_erupt'],
-	opt: Tables['sources_erupt']['coords_source'],
-	sth?: EruptiveEvent<'cme' | 'flare'>,
-) {
+function switchCoordsSrc(erupt: Tables['sources_erupt'], opt: Tables['sources_erupt']['coords_source'], sth?: EruptiveEvent<'cme' | 'flare'>) {
 	if (opt !== 'MNL') {
 		erupt.lat = sth?.lat ?? erupt.lat;
 		erupt.lon = sth?.lon ?? erupt.lon;
@@ -160,7 +156,7 @@ function useAssociated<W extends 'flare' | 'cme'>(what: W) {
 			const approxIdx = binarySearch(srcTimes, time, 32);
 			const sliced = srcTable.data.slice(Math.max(0, approxIdx - 100), approxIdx + 100);
 			const found = sliced.find((row) => equalValues(row[idColIdx], linkVal) && row[0] === src);
-			return found ? srcTable.entry(found) : null;
+			return srcTable.entry(found);
 		});
 		console.timeEnd('erupt assoc ' + what);
 
@@ -179,6 +175,18 @@ function Panel() {
 	useEventListener('setSolarCoordinates', ({ detail: { lat, lon, time } }) => {
 		if (feidId) inputEruptionManually({ lat, lon, time }, feidId, selectedErupt?.id ?? null);
 	});
+
+	const moveCme = (delta: number) => () => {
+		if (!selectedErupt?.cme_time) return;
+		const step = 12e5;
+		const cur = selectedErupt.cme_time.getTime();
+		const value = new Date(Math.round(cur / step + delta) * step);
+
+		makeChange(ENT, { id: selectedErupt.id, column: 'cme_time', value });
+	};
+
+	useEventListener('action+addValue', moveCme(1));
+	useEventListener('action+subValue', moveCme(-1));
 
 	const associatedFlares = useAssociated('flare');
 

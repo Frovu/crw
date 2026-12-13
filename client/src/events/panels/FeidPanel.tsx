@@ -59,7 +59,7 @@ function Menu({ Checkbox }: ContextMenuProps<TableParams>) {
 			{feidId == null && <Button onClick={openContextMenu('tableExport', undefined, true)}>Export table</Button>}
 			{!column && role && (
 				<>
-					{/* <Button onClick={() => dispatchCustomEvent('action+openImportMenu')}>Import table</Button> */}
+					<Button onClick={() => dispatchCustomEvent('action+openImportMenu')}>Import table</Button>
 					<Button onClick={() => dispatchCustomEvent('computeAll')}>Recompute everything</Button>
 				</>
 			)}
@@ -140,8 +140,7 @@ function Panel() {
 				return current;
 			}
 			if (current == null) return null;
-			if (plotUnlistedEvents && global)
-				return allData[clamp(0, allData.length - 1, allData.findIndex((r) => r[0] === current) + dir)][0];
+			if (plotUnlistedEvents && global) return allData[clamp(0, allData.length - 1, allData.findIndex((r) => r[0] === current) + dir)][0];
 			const found = shownData.findIndex((r) => r[0] === current);
 			if (found >= 0) return shownData[clamp(0, shownData.length - 1, found + dir)][0];
 			const aIdx = allData.findIndex((r) => r[0] === current);
@@ -158,10 +157,7 @@ function Panel() {
 
 	useEventListener('action+setX', () => cursor && setStatColumn(shownColumns[cursor.column], 0));
 	useEventListener('action+setY', () => cursor && setStatColumn(shownColumns[cursor.column], 1));
-	useEventListener(
-		'action+computeRow',
-		() => cursor && dispatchCustomEvent('computeRowsNear', { id: shownData[cursor.row][0] }),
-	);
+	useEventListener('action+computeRow', () => cursor && dispatchCustomEvent('computeRowsNear', { id: shownData[cursor.row][0] }));
 	useEventListener('action+addFilter', () => {
 		const column = cursor
 			? shownColumns[cursor.column]

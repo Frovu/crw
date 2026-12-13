@@ -9,7 +9,7 @@ def _init():
 _init()
 
 def import_summary(data):
-	log.info('Importing swpc daily summary')
+	log.info('Importing swpc daily summary [%s]', len(data))
 	upsert_many('daily_summary', ['time', 'disturbance_observed', 'disturbance_arrival'], data, schema='swpc')
 
 def fetch_summary():

@@ -8,6 +8,7 @@ import { color, logError, logSuccess } from '../../app/app';
 import CoveragePlot from '../../plots/CoveragePlot';
 import { withConfirmation } from '../../components/Confirmation';
 import { SunMoviesControls } from './SunMoviesControls';
+import LoadFile from './LoadFile';
 
 const groupOptions = ['*ALL', ...omniGroups, 'SUN'] as const;
 const scId = {
@@ -25,6 +26,8 @@ const scId = {
 	81: 'DSCOVR',
 	99: 'other',
 	0: 'none',
+	104: 'SOLAR-1',
+	108: 'IMAP',
 } as const;
 const scColor = {
 	HEOS: color('yellow'),
@@ -38,11 +41,17 @@ const scColor = {
 	ACE: color('cyan'),
 	DSCOVR: color('blue'),
 	other: color('text'),
+	'SOLAR-1': color('green'),
+	IMAP: color('skyblue'),
 	none: color('red'),
 } as const;
 
 function Menu() {
-	return <></>;
+	return (
+		<>
+			<LoadFile path="omni/upload" />
+		</>
+	);
 }
 
 function OmniControlsComp({ groups }: { groups: readonly (typeof omniGroups)[number][] }) {
@@ -65,10 +74,7 @@ function OmniControlsComp({ groups }: { groups: readonly (typeof omniGroups)[num
 				cols.map((name, i) => {
 					if (name === 'time') return [name, rows.map((r) => r[i])];
 					if (name.startsWith('sc_id'))
-						return [
-							name.split('_').at(-1)!.toUpperCase(),
-							rows.map((r) => (r[1] == null ? 0 : scId[r[1] as 0] ? r[1] : 99)),
-						];
+						return [name.split('_').at(-1)!.toUpperCase(), rows.map((r) => (r[i] == null ? 0 : scId[r[i] as 0] ? r[i] : 99))];
 					return [name, rows.map((r) => (r[i] == null ? 0 : 1))];
 				}),
 			);
@@ -79,26 +85,24 @@ function OmniControlsComp({ groups }: { groups: readonly (typeof omniGroups)[num
 
 	const scCounts = useMemo(() => {
 		if (!query.data) return null;
+		const groups = (['IMF', 'SW'] as const).filter((g) => query.data[g]);
 		return Object.fromEntries(
-			(['IMF', 'SW'] as const)
-				.filter((g) => query.data[g])
-				.map((group) => [
-					group,
-					query.data[group].reduce(
-						(acc, val) => {
-							acc[scId[val as 0]] = (acc[scId[val as 0]] ?? 0) + 1;
-							return acc;
-						},
-						{} as { [k: string]: number },
-					),
-				]),
+			groups.map((group) => [
+				group,
+				query.data[group].reduce(
+					(acc, val) => {
+						acc[scId[val as 0]] = (acc[scId[val as 0]] ?? 0) + 1;
+						return acc;
+					},
+					{} as { [k: string]: number },
+				),
+			]),
 		);
 	}, [query.data]);
 
 	const invalidateQueries = () =>
 		queryClient.invalidateQueries({
-			predicate: (q) =>
-				!['tableData', 'compoundTable'].includes(q.queryKey[0] as any) && !(q.queryKey[0] as any)?.includes?.('feid'),
+			predicate: (q) => !['tableData', 'compoundTable'].includes(q.queryKey[0] as any) && !(q.queryKey[0] as any)?.includes?.('feid'),
 		});
 
 	const { mutate: obtain } = useMutation({
@@ -132,8 +136,7 @@ function OmniControlsComp({ groups }: { groups: readonly (typeof omniGroups)[num
 		onError: (err: Error) => logError(err.toString()),
 	});
 
-	const bulkObtain = () =>
-		withConfirmation(`Re-fetch ${groups[0]} 1957-now`, 'This will take several minutes', () => bulkObtainMut(groups[0]));
+	const bulkObtain = () => withConfirmation(`Re-fetch ${groups[0]} 1957-now`, 'This will take several minutes', () => bulkObtainMut(groups[0]));
 
 	return (
 		<>

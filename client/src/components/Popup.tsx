@@ -21,6 +21,7 @@ export function Popup({ onClose, className, children, ...props }: Props) {
 			<div
 				className={cn('bg-bg border-2 p-1 w-100 fixed left-1/4 top-1/4 text-center overflow-clip', className)}
 				onClick={(e) => e.stopPropagation()}
+				onMouseDown={(e) => e.stopPropagation()}
 				{...props}
 			>
 				{children}

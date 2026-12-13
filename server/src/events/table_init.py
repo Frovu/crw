@@ -1,7 +1,7 @@
 from datetime import datetime
 import numpy as np
 from database import create_table, pool, log
-from events.table_structure import ALL_TABLES, E_FEID, E_FEID_SOURCE, E_SOURCE_CH, E_SOURCE_ERUPT
+from events.table_structure import EDITABLE_TABLES, ALL_TABLES, E_FEID, E_FEID_SOURCE, E_SOURCE_CH, E_SOURCE_ERUPT
 from psycopg.sql import SQL, Identifier
 
 def _init():
@@ -31,20 +31,20 @@ def _init():
 _init()
 
 def import_fds(uid, import_columns, rows_to_add, ids_to_remove, precomputed_changes):
-	raise NotImplementedError('FIXME: import fds be broke')
-	log.info('Starting table import')
-	rows = np.array(rows_to_add)
+	if ids_to_remove or rows_to_add:
+		raise NotImplementedError('FIXME: import fds be broke')
+	# rows = np.array(rows_to_add)
 	with pool.connection() as conn, conn.cursor() as curs:
-		if len(rows) > 0:
-			not_null = np.where(np.any((rows != None) & (rows != 0) , axis=1)) # pylint: disable=singleton-comparison
-			data = rows[not_null]
+		# if len(rows) > 0:
+		# 	not_null = np.where(np.any((rows != None) & (rows != 0) , axis=1)) # pylint: disable=singleton-comparison
+		# 	data = rows[not_null]
 
-			# presumes no conflicts to arise
-			query = f'INSERT INTO events.feid ({", ".join(import_columns)}) '+\
-				f'VALUES ({("%s,"*len(import_columns))[:-1]}) RETURNING id'
-			curs.executemany(query, data.tolist(), returning=True)
+		# 	# presumes no conflicts to arise
+		# 	query = f'INSERT INTO events.feid ({", ".join(import_columns)}) '+\
+		# 		f'VALUES ({("%s,"*len(import_columns))[:-1]}) RETURNING id'
+		# 	curs.executemany(query, data.tolist(), returning=True)
 			
-		curs.execute('DELETE FROM events.feid WHERE id = ANY(%s)', [ids_to_remove])
+		# curs.execute('DELETE FROM events.feid WHERE id = ANY(%s)', [ids_to_remove])
 
 		if len(precomputed_changes) > 0:
 			sorted_changes = sorted(precomputed_changes, key=lambda c: c[0])
@@ -53,9 +53,10 @@ def import_fds(uid, import_columns, rows_to_add, ids_to_remove, precomputed_chan
 				for change in changes:
 					col_name, old_val, new_val = change['column'], change['before'], change['after']
 
-					if FEID[1][col_name].data_type == 'time' and new_val is not None:
+					if EDITABLE_TABLES[E_FEID][col_name].dtype == 'time' and new_val is not None:
 						new_val = datetime.strptime(new_val, '%Y-%m-%dT%H:%M:%S.%fZ')
-					curs.execute(f'UPDATE events.feid SET {col_name} = %s WHERE id = %s', [new_val, feid_id])
+					q = SQL('UPDATE events.feid SET {} = %s WHERE id = %s').format(Identifier(col_name))
+					curs.execute(q, [new_val, feid_id])
 					if old_val is not None:
 						curs.execute('INSERT INTO events.changes_log (author, special, event_id, ' + \
 							'entity_name, column_name, old_value, new_value) VALUES (%s,%s,%s,%s,%s,%s,%s)',
