@@ -8,7 +8,7 @@ import type { StaticColumn } from '../../api';
 import { Button } from '../../components/Button';
 import { NumberInput, TextInput } from '../../components/Input';
 import SourcesList from './SourcesList';
-import { useSunViewParams } from '../panels/SDO';
+import { useSolarState } from '../core/solar';
 
 const roundHour = (t: number) => Math.floor(t / 36e5) * 36e5;
 
@@ -44,7 +44,7 @@ function Menu() {
 function Panel() {
 	const { modifyId, setStartAt, setEndAt, plotId, modifySourceId, setStart, setEnd, setModify, setModifySource, setPlotId } = useEventsState();
 	const { start, end, duration, id: feidId, row: feid } = useFeidCursor();
-	const { time: sunTime } = useSunViewParams();
+	const event = useSolarState()((st) => st.event);
 	const { columns } = useTable('feid');
 	const sources = useCurrentFeidSources();
 
@@ -129,7 +129,7 @@ function Panel() {
 	useEventListener('action+createSource', () => {
 		if (!feidId) return;
 		const srcId = linkSource('sources_erupt', feidId);
-		makeChange('sources_erupt', { id: srcId, column: 'cme_time', value: sunTime });
+		makeChange('sources_erupt', { id: srcId, column: 'cme_time', value: event ? new Date(event.time * 1e3) : start });
 		setTimeout(() => {
 			useEventsState.getState().setCursor({
 				entity: 'sources_erupt',

@@ -1,8 +1,7 @@
 import { valueToString } from '../core/util';
 import { timeInMargin } from '../../util';
 import { EruptiveEntityMenu, EruptiveEntityTable } from './EruptiveEntityCore';
-import type { MouseEvent } from 'react';
-import { useEventsDebounced } from '../core/eventsState';
+import { useEventsDebounced, useSelectedSource } from '../core/eventsState';
 import { Window } from '../../app/LayoutWindow';
 import { SunView } from '../panels/sun/SunView';
 import { useLayoutContext, type ContextMenuProps } from '../../app/layout';
@@ -35,12 +34,7 @@ function ICMEMenu() {
 		<>
 			<EruptiveEntityMenu entity="icme" />
 			<div className="separator" />
-			<a
-				className="flex gap-3"
-				href="https://izw1.caltech.edu/ACE/ASC/DATA/level3/icmetable2.htm"
-				target="_blank"
-				rel="noreferrer"
-			>
+			<a className="flex gap-3" href="https://izw1.caltech.edu/ACE/ASC/DATA/level3/icmetable2.htm" target="_blank" rel="noreferrer">
 				R&C Catalogue
 			</a>
 		</>
@@ -51,25 +45,18 @@ function CMEPanel() {
 	const { params, setParams } = useLayoutContext<CMEParams>();
 	const { showLasco, showStereo } = params;
 	const cursor = useEventsDebounced('cursor');
+	const erupt = useSelectedSource('sources_erupt');
+	const showCor = erupt?.cme_time || cursor?.entity === 'cme';
+
 	return (
 		<>
-			{showLasco && cursor?.entity === 'cme' && (
-				<Window
-					id="lasco"
-					params={{ sunSource: 'LASCO_C2' }}
-					keepAspectRatio
-					onClose={() => setParams({ showLasco: false })}
-				>
+			{showLasco && showCor && (
+				<Window id="lasco" params={{ sunSource: 'LASCO_C2' }} keepAspectRatio onClose={() => setParams({ showLasco: false })}>
 					<SunView.Panel />
 				</Window>
 			)}
-			{showStereo && cursor?.entity === 'cme' && (
-				<Window
-					id="stereo"
-					params={{ sunSource: 'COR2_A' }}
-					keepAspectRatio
-					onClose={() => setParams({ showStereo: false })}
-				>
+			{showStereo && showCor && (
+				<Window id="stereo" params={{ sunSource: 'COR2_A' }} keepAspectRatio onClose={() => setParams({ showStereo: false })}>
 					<SunView.Panel />
 				</Window>
 			)}
@@ -79,8 +66,7 @@ function CMEPanel() {
 					const linkedEvents = cme.linked_events?.split?.(',');
 					const linked = linkedEvents?.find(
 						(lnk) =>
-							(lnk.includes('GST') || lnk.includes('IPS')) &&
-							timeInMargin(feid.time, new Date(lnk.slice(0, 19) + 'Z'), 8 * 36e5),
+							(lnk.includes('GST') || lnk.includes('IPS')) && timeInMargin(feid.time, new Date(lnk.slice(0, 19) + 'Z'), 8 * 36e5),
 					);
 
 					if (linked) return 'text-orange';
@@ -110,10 +96,7 @@ function FLRPanel() {
 
 				const linkedEvents = flare.linked_events?.split?.(',');
 				const linkedToCme =
-					cmeTime &&
-					linkedEvents?.find(
-						(lnk) => lnk.includes('CME') && timeInMargin(cmeTime, new Date(lnk.slice(0, 19) + 'Z'), 6e5),
-					);
+					cmeTime && linkedEvents?.find((lnk) => lnk.includes('CME') && timeInMargin(cmeTime, new Date(lnk.slice(0, 19) + 'Z'), 6e5));
 
 				return linkedToCme ? 'text-orange' : null;
 			}}
