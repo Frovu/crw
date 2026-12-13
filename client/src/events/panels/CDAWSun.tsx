@@ -50,7 +50,7 @@ function computeSolarNumbers(time: number, size: number) {
 }
 
 export function Panel() {
-	const { size: nodeSize, params, isWindow, id: nodeId } = useContext(LayoutContext)! as LayoutContextType<Params>;
+	const { size: nodeSize, params } = useContext(LayoutContext)! as LayoutContextType<Params>;
 	const { src: source, cadence } = params;
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const imgRef = useRef<HTMLImageElement>(null);
@@ -192,16 +192,6 @@ export function Panel() {
 	const isLoaded = query.data && query.data.length > 0;
 
 	const onClick = (e: MouseEvent<HTMLCanvasElement>) => {
-		if (!e.ctrlKey && !isWindow && e.buttons === 1) {
-			return openWindow({
-				x: e.clientX - 256,
-				y: e.clientY - 256,
-				w: 512,
-				h: 516,
-				params: { ...params, slave: true } as any,
-				unique: nodeId,
-			});
-		}
 		const time = getSolarCursor();
 		if (!e.ctrlKey || !time) return;
 		const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();

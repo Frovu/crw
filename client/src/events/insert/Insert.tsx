@@ -36,21 +36,6 @@ function Menu() {
 					Add new eruption
 				</Button>
 			)}
-			<div className="separator" />
-			<Button
-				onClick={(e) =>
-					openWindow({
-						x: e.clientX,
-						y: e.clientY - 200,
-						w: 200,
-						h: 120,
-						params: { type: 'SWPC Hint' } as any,
-						unique: 'swpc-hint',
-					})
-				}
-			>
-				Open SWPC hint
-			</Button>
 		</>
 	);
 }

@@ -164,8 +164,8 @@ export function useSolarOverlay(
 				}
 
 				ctx.font = font(32);
-				ctx.fillText(`width=${width}`, 820, 24);
-				ctx.fillText(`angle=${angle}`, 820, 58);
+				ctx.fillText(`width=${width}`, 8, 26);
+				ctx.fillText(`angle=${angle}`, 8, 58);
 				ctx.stroke();
 			}
 		};
