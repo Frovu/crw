@@ -11,7 +11,6 @@ export function Popup({ onClose, className, children, ...props }: Props) {
 	return (
 		<div
 			className="bg-bg/80 fixed top-0 left-0 w-screen h-screen z-20"
-			onMouseDown={(e) => console.log(e.button)}
 			onContextMenuCapture={(e) => {
 				e.stopPropagation();
 				e.preventDefault();

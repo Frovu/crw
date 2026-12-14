@@ -5,6 +5,7 @@ import { sourceLinks, type ChangelogEntry, type ChangelogResponse, type Column, 
 import { useTableDataQuery } from './query';
 import { useEventsState } from './eventsState';
 import { useMemo } from 'react';
+import type { WritableDraft } from 'immer';
 
 export type TableValue = string | number | Date | null;
 export type TableRow = [number, ...TableValue[]];
@@ -151,20 +152,32 @@ export const getChangelogEntry = (tbl: EditableTable, eventId: number, columnSql
 	return forColumn.map((row) => Object.fromEntries(changelog.fields.map((f, i) => [f, row[i]])) as ChangelogEntry);
 };
 
-export function deleteEvent(tbl: EditableTable, id: number) {
-	useTablesStore.setState((st) => {
-		st[tbl].deleted = [...st[tbl].deleted, id];
-		if (tbl === 'sources_ch' || tbl === 'sources_erupt') {
-			const idIdx = st.feid_sources.index['sources_erupt' === tbl ? 'erupt_id' : 'ch_id'];
-			st.feid_sources.data
-				?.filter((r) => r[idIdx] === id)
-				.forEach((sRow) => {
-					st.feid_sources.deleted = [...st.feid_sources.deleted, sRow[0] as number];
-				});
-		}
-		st[tbl].data = st[tbl].data?.filter((r) => r[0] !== id);
+function deleteEventImpl(tbl: EditableTable, id: number, st: WritableDraft<TablesState>) {
+	if (tbl === 'sources_ch' || tbl === 'sources_erupt') {
+		const idIdx = st.feid_sources.index['sources_erupt' === tbl ? 'erupt_id' : 'ch_id'];
+		const toDelete = st.feid_sources.data?.filter((r) => r[idIdx] === id).map((row) => row[0] as number);
+		toDelete.forEach((id) => deleteEventImpl('feid_sources', id, st));
+	}
+
+	if (st[tbl].created.find((cr) => cr[0] === id)) {
+		st[tbl].created = st[tbl].created.filter((cr) => cr[0] !== id);
+		st[tbl].data = st[tbl].data.filter((cr) => cr[0] !== id);
+		console.log(
+			tbl,
+			st[tbl].created.map((t) => t[0]),
+			id,
+		);
+		st[tbl].changes = st[tbl].changes.filter((ch) => ch.id !== id);
 		st[tbl].updatedAt = Date.now();
-	});
+		return;
+	}
+	st[tbl].deleted = [...st[tbl].deleted, id];
+	st[tbl].data = st[tbl].data?.filter((r) => r[0] !== id);
+	st[tbl].updatedAt = Date.now();
+}
+
+export function deleteEvent(tbl: EditableTable, id: number) {
+	useTablesStore.setState((st) => deleteEventImpl(tbl, id, st));
 }
 
 export function makeChange(tbl: EditableTable, chgs: ChangeValue | ChangeValue[]) {
