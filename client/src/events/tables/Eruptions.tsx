@@ -256,11 +256,11 @@ function Panel() {
 				rowClassName: (row) => {
 					const eruptId = row[0];
 					const orphan = feidSrc.data.length && !feidSrc.data.find((r) => r[feidSrc.index.erupt_id] === eruptId);
-					if (orphan) return 'text-red';
+					if (orphan) return 'text-acid';
 					const selected = eruptId === selectedErupt?.id;
 					if (selected) return 'text-cyan';
 					const unrelated = !sources.find((src) => src.erupt?.id === eruptId);
-					if (unrelated) return 'text-dark';
+					if (!unrelated) return 'text-dark';
 				},
 				cellContent: (val, col, ridx) => (
 					<>
