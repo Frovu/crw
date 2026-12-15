@@ -112,7 +112,7 @@ def _prepare_movie(date: datetime, source: SOURCE, try_tmp=True):
 
 		log.debug('hv: prepared %s movie for %s w [%s] frames in %s s', source, date.date(), len(timestamps), round(time.time() - start_time, 1))
 
-			# if tmp_fname: tmp_fname.unlink(missing_ok=True)
+		if tmp_fname: tmp_fname.unlink(missing_ok=True)
 	except:
 		log.error('hv: failed on %s %s: %s', source, date.date(), traceback.format_exc())
 		# if try_tmp:

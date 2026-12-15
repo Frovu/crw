@@ -51,9 +51,7 @@ export const useColumnsState = create<Storage>()(
 		isDirty: () => {
 			const { focusColumn, ...state } = get();
 			return !!columnInputs.find((k) =>
-				focusColumn
-					? state[k] !== ((focusColumn as ComputedColumn)[k] ?? defaultState[k])
-					: state[k] !== defaultState[k],
+				focusColumn ? state[k] !== ((focusColumn as ComputedColumn)[k] ?? defaultState[k]) : state[k] !== defaultState[k],
 			);
 		},
 	})),
@@ -72,6 +70,7 @@ export function computeColumnWidth(column: Column) {
 	if (column.sql_name === 'tag') return 70;
 	if (column.sql_name === 'class') return 52;
 	if (column.sql_name === 'src') return 42;
+	if (column.sql_name === 'cmes_time') return 230;
 	switch (column.dtype) {
 		case 'enum':
 			return 50;

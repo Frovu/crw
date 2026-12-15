@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEventsDebounced, useFeidCursor, useSelectedSource } from './eventsState';
 import type { Interval } from '../../plots/common/types';
 import { useCompoundTable } from './query';
@@ -9,6 +9,7 @@ import { getSourceLink, parseFlareFlux } from './sourceActions';
 import { persist } from 'zustand/middleware';
 import { useTable } from './editableTables';
 import { useMemo } from 'react';
+import { clamp } from '../../util';
 
 export type SolarEventInfo = {
 	time: number;
@@ -91,15 +92,39 @@ export const setUserView = (view: Interval | null) =>
 
 export const useSolarState: () => typeof useSolarStore = () => {
 	const cursor = useEventsDebounced('cursor', 500);
-	const { start: feidTime } = useFeidCursor(true);
+	const { start: feidTime, end: feidEnd } = useFeidCursor(true);
 	const plotOffsetSolar = useEventsSettings((st) => st.plotOffsetSolar);
 	const erupt = useSelectedSource('sources_erupt', true);
 	const flrs = useCompoundTable('flare', true);
 	const cmes = useCompoundTable('cme', true);
 
+	// 1. Find the first cached query matching the partial prefix
+	const matchedQuery = useQueryClient()
+		.getQueryCache()
+		.findAll()
+		.find(
+			(q) =>
+				q.queryKey[0] === 'plot' &&
+				q.queryKey.includes('IMF') &&
+				(q.queryKey[1] as any)?.start <= feidTime.getTime() / 1e3 &&
+				feidTime.getTime() / 1e3 <= (q.queryKey[1] as any)?.end,
+		);
+
+	const plotQuery = useQuery({
+		queryKey: matchedQuery?.queryKey ?? [],
+		enabled: false,
+		queryFn: () => null as null | [(number | null)[], (number | null)[]],
+	});
+
 	// eslint-disable-next-line @tanstack/query/exhaustive-deps
 	useQuery({
-		queryKey: ['solarState', cmes?.query.dataUpdatedAt, flrs?.query.dataUpdatedAt, JSON.stringify([erupt, cursor, feidTime, plotOffsetSolar])],
+		queryKey: [
+			'solarState',
+			cmes?.query.dataUpdatedAt,
+			flrs?.query.dataUpdatedAt,
+			plotQuery.dataUpdatedAt,
+			JSON.stringify([erupt, cursor, feidTime, feidEnd, plotOffsetSolar]),
+		],
 		queryFn: () => {
 			const event: SolarEventInfo | null = (() => {
 				const cme = (() => {
@@ -136,8 +161,17 @@ export const useSolarState: () => typeof useSolarStore = () => {
 				start: (Math.floor((event?.time ?? 0) / 3600) + plotOffsetSolar[0]) * 3600,
 				end: (Math.floor((event?.time ?? 0) / 3600) + plotOffsetSolar[1]) * 3600,
 			};
-			// TODO: cme expected time
-			const cmeExpectedTime = Math.floor((feidTime.getTime() ?? 0) / 36e5) * 3600 - 4 * 86400;
+
+			const cmeExpectedTime = (() => {
+				const startIdx = plotQuery.data?.[0].findLastIndex((t) => t && t < feidTime.getTime() / 1e3);
+				const endIdx = plotQuery.data?.[0].findLastIndex((t) => t && t < feidEnd.getTime() / 1e3);
+				if (!plotQuery.data || startIdx! < 0 || endIdx! < 0) return Math.floor(feidTime.getTime() / 36e5) * 3600 - 3.5 * 86400;
+				const vmax = plotQuery.data[1]
+					.slice(startIdx, Math.min(startIdx! + 8, endIdx!))
+					.reduce((prev, cur) => (cur && cur > prev! ? cur : prev), 300);
+				return feidTime.getTime() / 1e3 - Math.round(clamp(24, 144, 40000 / vmax!) * 3600);
+			})();
+
 			const cmeExpectedView = { start: cmeExpectedTime - 86400, end: cmeExpectedTime + 86400 };
 
 			useSolarStore.setState((state) => {
@@ -148,7 +182,6 @@ export const useSolarState: () => typeof useSolarStore = () => {
 					state.view = state.eventView ?? cmeExpectedView;
 				initSolarCursor(state);
 			});
-
 			return true;
 		},
 	});

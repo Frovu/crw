@@ -123,7 +123,7 @@ export function Panel() {
 			if (speed === 0 && !video.paused) video.pause();
 
 			if (Math.abs(timeLag) > (speed === 0 ? 0.01 : 0.5 * targetRate) || (speed !== 0 && targetRate < 0.1)) {
-				console.log('timelag =', Math.floor(timeLag / frameLen), 'seeking', targetTime);
+				// console.log('timelag =', Math.floor(timeLag / frameLen), 'seeking', targetTime);
 				video.currentTime = targetTime;
 				video.playbackRate = clamp(targetRate, 0.0625, 16);
 			} else {

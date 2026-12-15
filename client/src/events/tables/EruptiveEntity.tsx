@@ -1,5 +1,5 @@
 import { valueToString } from '../core/util';
-import { timeInMargin } from '../../util';
+import { prettyDate, timeInMargin } from '../../util';
 import { EruptiveEntityMenu, EruptiveEntityTable } from './EruptiveEntityCore';
 import { useEventsDebounced, useSelectedSource } from '../core/eventsState';
 import { Window } from '../../app/LayoutWindow';
@@ -119,7 +119,9 @@ function ICMEPanel() {
 
 				return startClose || mcClose ? 'text-orange' : null;
 			}}
-			cellContent={(v) => valueToString(v)}
+			cellContent={(v, col) =>
+				col.name === 'CME time' ? (v as any)?.map?.((vv: string) => prettyDate(new Date(vv)).slice(5))?.join('; ') : valueToString(v)
+			}
 		/>
 	);
 }
