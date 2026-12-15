@@ -34,8 +34,7 @@ export function Window({
 	const drag = useRef<null | { pos: typeof pos; x: number; y: number; resize?: string }>(null);
 
 	useEffect(() => {
-		if (pos.x > window.innerWidth - 20 || pos.y > window.innerHeight - 40)
-			moveWindow(parentId, id, { x: 0, y: 0, w: 240, h: 240 });
+		if (pos.x > window.innerWidth - 20 || pos.y > window.innerHeight - 40) moveWindow(parentId, id, { x: 0, y: 0, w: 240, h: 240 });
 	});
 
 	useEventListener('mousemove', (e) => {
@@ -86,7 +85,7 @@ export function Window({
 
 	return (
 		<div
-			className="fixed z-10 bg-bg p-[1px] border []"
+			className="fixed z-10 bg-bg p-[1px] border overflow-clip"
 			style={{ left: pos.x, top: pos.y, width: pos.w, height: pos.h }}
 			onDoubleClick={onClose}
 			onContextMenu={openContextMenu('layout', { nodeId: parentId })}

@@ -156,6 +156,12 @@ export const useSolarState: () => typeof useSolarStore = () => {
 	return useSolarStore;
 };
 
+export const useSolarFocusTime = () => {
+	const { event, view, userView } = useSolarState()();
+	if (userView || (!event && view)) return (view!.end + view!.start) / 2;
+	return event ? event.time : null;
+};
+
 export type RelEvent = {
 	time: Date;
 	label: string;
