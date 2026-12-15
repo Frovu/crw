@@ -106,7 +106,7 @@ export default function CorrelationPlot({ series }: { series: CorrelationSeries[
 							const row = entry(findRow(sidx, didx));
 							if (!row) return '??';
 							const vals = series[sidx - 1].cols.map((c) => row[c.sql_name as keyof typeof row]);
-							return `${prettyDate(row.time)}; ${vals.map(valueToString).join(', ')}`;
+							return `${prettyDate(row.time)}; ${vals.map((v) => valueToString(v)).join(', ')}`;
 						},
 					}),
 					// titlePlugin({
@@ -174,11 +174,11 @@ export default function CorrelationPlot({ series }: { series: CorrelationSeries[
 					x: {
 						time: false,
 						distr: logx && loglog ? 3 : 1,
-						range: [forceMin ?? minx, forceMax ?? maxx],
+						range: [Math.max(forceMin ?? minx, logx && loglog ? 0.0001 : (forceMin ?? minx)), forceMax ?? maxx],
 					},
 					y: {
 						distr: loglog ? 3 : 1,
-						range: [forceMinY ?? miny, forceMaxY ?? maxy],
+						range: [Math.max(forceMinY ?? miny, loglog ? 0.0001 : (forceMinY ?? miny)), forceMaxY ?? maxy],
 					},
 				},
 				series: [

@@ -131,7 +131,7 @@ def submit_changes(user_id, entities):
 					new_value = value
 					if value is not None:
 						if dtype == 'time':
-							new_value = datetime.strptime(value, '%Y-%m-%dT%H:%M:%S.000Z')
+							new_value = datetime.strptime(value, '%Y-%m-%dT%H:%M:%S.000Z') if value != 'auto' else None
 						if dtype == 'real':
 							new_value = float(value) if value != 'auto' else None
 						if dtype == 'integer':

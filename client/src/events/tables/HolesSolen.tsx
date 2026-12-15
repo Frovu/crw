@@ -83,14 +83,13 @@ function Panel() {
 	const query = useTableDataQuery('solen_holes');
 	const sourceCh = useSelectedSource('sources_ch');
 	const sources = useCurrentFeidSources();
-	const anySourceCh = sourceCh ?? sources.find((s) => s.ch)?.ch;
 	const focusTime = useSolarFocusTime();
 	const cursor = useEntityCursor('solen_holes');
 
 	if (!query.data?.data.length) return <div className="center">LOADING..</div>;
 
 	const { data, columns } = query.data;
-	const solenRow = cursor ? data[cursor.row] : anySourceCh?.tag && data.find((row) => equalValues(row[0], anySourceCh?.tag));
+	const solenRow = cursor ? data[cursor.row] : sourceCh?.tag && data.find((row) => equalValues(row[0], sourceCh.tag));
 	const solenCh = solenRow ? tableRowAsDict<'solen_holes'>(solenRow, columns) : null;
 
 	const focusIdx = focusTime == null ? data.length : data.findIndex((r) => (r[1] as Date)?.getTime() > focusTime * 1e3);

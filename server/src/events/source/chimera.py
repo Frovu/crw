@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from events.columns.column import Column as Col
 from events.source.donki import parse_coords
 
-cache = {}
+cache = {} # TODO: clean cache
 DAY = 86400
 URL = 'https://solarmonitor.org/'
 img_re = re.compile(r'href="saia_chimr_ch_(\d{8}_\d{6})\.png"')

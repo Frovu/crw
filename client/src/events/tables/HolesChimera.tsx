@@ -1,30 +1,20 @@
-import { useContext, useEffect, useState, type CSSProperties } from 'react';
-import { color, useContextMenuStore, useEventsContextMenu } from '../../app/app';
-import { LayoutContext, useNodeExists, type ContextMenuProps } from '../../app/layout';
+import { useEffect } from 'react';
+import { useEventsContextMenu } from '../../app/app';
 import { EventsTable } from './Table';
 import { type DataRow } from '../columns/columns';
-import { equalValues, valueToString } from '../core/util';
+import { equalValues } from '../core/util';
 import { useEntityCursor, useEventsState, useFeidCursor, useSelectedSource } from '../core/eventsState';
-import { linkHoleSourceEvent, unlinkHoleSourceEvent, useHolesViewState, type ChimeraCH } from '../core/sourceActions';
+import { linkHoleSourceEvent, unlinkHoleSourceEvent, type ChimeraCH } from '../core/sourceActions';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, cn, prettyDate } from '../../util';
-import { NumberInput } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { useTableDataQuery } from '../core/query';
-import { tableRowAsDict, type TableValue } from '../core/editableTables';
+import { tableRowAsDict } from '../core/editableTables';
 import type { StaticColumn } from '../../api';
 
 const URL = 'https://solarmonitor.org/data/';
 const columnOrder = ['id', 'lat', 'lon', 'b', 'phi', 'area_percent', 'width_text'];
 
-const defaultSettings = {
-	slowFrameTime: 300,
-	holesAnimation: true,
-};
-type Params = Partial<typeof defaultSettings>;
-
-function Menu({ params, setParams, Checkbox }: ContextMenuProps<Partial<Params>>) {
-	const { slowFrameTime: frameTime, holesAnimation } = { ...defaultSettings, ...params };
+function Menu() {
 	const menu = useEventsContextMenu<'chimera_holes'>();
 	const { id: feidId } = useFeidCursor();
 	const ch = menu?.event as ChimeraCH;
@@ -33,64 +23,28 @@ function Menu({ params, setParams, Checkbox }: ContextMenuProps<Partial<Params>>
 	const isLinked = ch && chs && equalValues(ch.chimera_time, chs.chimera_time) && equalValues(ch.id, chs.chimera_id);
 
 	return (
-		<>
-			{ch && (
-				<>
-					<Button
-						className={cn(chs?.chimera_time && 'text-dark')}
-						onClick={() => feidId && linkHoleSourceEvent('chimera_holes', ch, feidId)}
-					>
-						Link CHIMERA CH
-					</Button>
-					{isLinked && <Button onClick={() => unlinkHoleSourceEvent('chimera_holes')}>Unlink CHIMERA CH</Button>}
-					<div className="separator" />
-				</>
-			)}
-			<div>
-				Frame time:
-				<NumberInput
-					className="w-16 ml-1"
-					min={20}
-					max={1000}
-					value={frameTime}
-					onChange={(val) => setParams({ slowFrameTime: val ?? defaultSettings.slowFrameTime })}
-				/>
-			</div>
-			<Checkbox label="Animation" k="holesAnimation" />
-		</>
+		ch && (
+			<>
+				<Button className={cn(chs?.chimera_time && 'text-dark')} onClick={() => feidId && linkHoleSourceEvent('chimera_holes', ch, feidId)}>
+					Link CHIMERA CH
+				</Button>
+				{isLinked && <Button onClick={() => unlinkHoleSourceEvent('chimera_holes')}>Unlink CHIMERA CH</Button>}
+				<div className="separator" />
+			</>
+		)
 	);
 }
 
 function Panel() {
-	const { id: nodeId, size, isWindow, params } = useContext(LayoutContext)!;
-	const { slowFrameTime: frameTime, holesAnimation } = { ...defaultSettings, ...params };
-	const { time: stateTime, catched, setTime, setCatched } = useHolesViewState();
-	const [frame, setFrame] = useState(1);
+	throw new Error('not implemented');
 	const { setCursor } = useEventsState();
 	const { start: cursorTime, id: feidId } = useFeidCursor();
 	const cursor = useEntityCursor('chimera_holes');
 	const solenCursor = useEntityCursor('solen_holes');
 	const sourceCh = useSelectedSource('sources_ch');
-	const solenQuery = useTableDataQuery('solen_holes');
-	const isSlave = useNodeExists('Chimera Holes') && isWindow;
-
-	const solenEntry = (row: TableValue[]) => tableRowAsDict<'solen_holes'>(row, solenQuery.data!.columns);
-
-	const solenChOfSrc =
-		(sourceCh?.tag && solenQuery.data && solenQuery.data.data.find((r) => equalValues(r[0], sourceCh.tag))) || null;
-	const solenHole =
-		catched?.solenHole ??
-		(solenChOfSrc && solenEntry(solenChOfSrc)) ??
-		(solenCursor && solenQuery.data && solenEntry(solenQuery.data.data[solenCursor.row])) ??
-		null;
-	const solenTime = solenHole?.time as Date | null;
-
-	const focusTime = solenTime ? solenTime.getTime() : cursorTime && cursorTime?.getTime() - 2 * 864e5;
-	const start = catched?.start ?? (focusTime == null ? null : Math.floor(focusTime / 864e5) * 86400 - (86400 * 5) / 4);
-	const end = catched?.end ?? (focusTime == null ? null : Math.ceil(focusTime / 864e5) * 86400 + (86400 * 5) / 4);
 
 	const query = useQuery({
-		queryKey: ['chimera_holes', start, end, holesAnimation],
+		queryKey: ['chimera_holes', start, end],
 		queryFn: async () => {
 			if (!start || !end) return null;
 			type CHMResp = { columns: StaticColumn[]; holes: { [dtst: number]: DataRow[] }; images: number[] };
@@ -142,10 +96,7 @@ function Panel() {
 					delete holes[tst];
 					continue;
 				}
-				holes[tst] = holes[tst].map((row) => [
-					...reorder.slice(0, -1).map((idx) => row[idx]),
-					new Date(parseInt(tst) * 1e3),
-				]) as any;
+				holes[tst] = holes[tst].map((row) => [...reorder.slice(0, -1).map((idx) => row[idx]), new Date(parseInt(tst) * 1e3)]) as any;
 			}
 			console.log('chimera => ', holes);
 			return { holes, frames, columns };
@@ -256,8 +207,7 @@ function Panel() {
 							rowClassName: (row) => {
 								const ch = tableRowAsDict(row, columns) as ChimeraCH;
 								const linkedToThisCH =
-									equalValues(sourceCh?.chimera_id, ch.id) &&
-									equalValues(sourceCh?.chimera_time, ch.chimera_time);
+									equalValues(sourceCh?.chimera_id, ch.id) && equalValues(sourceCh?.chimera_time, ch.chimera_time);
 								if (linkedToThisCH) return 'text-cyan';
 
 								const dark =
@@ -301,13 +251,7 @@ function Panel() {
 					<span>
 						{frame + 1}/{framesTotal}
 					</span>
-					<a
-						className="pl-2 !text-orange-400"
-						target="_blank"
-						rel="noreferrer"
-						href={url}
-						onClick={(e) => e.stopPropagation()}
-					>
+					<a className="pl-2 !text-orange-400" target="_blank" rel="noreferrer" href={url} onClick={(e) => e.stopPropagation()}>
 						{prettyDate(timestamp).slice(5, -3)}
 					</a>
 				</div>
@@ -317,11 +261,7 @@ function Panel() {
 					</div>
 				)}
 				{!isWindow && catched && (
-					<div
-						className={cn(textCn, 'top-0 right-0 flex')}
-						title="Hint: use Alt + < and Alt + >"
-						onClick={(e) => e.stopPropagation()}
-					>
+					<div className={cn(textCn, 'top-0 right-0 flex')} title="Hint: use Alt + < and Alt + >" onClick={(e) => e.stopPropagation()}>
 						<Button className="pl-2" onClick={() => cycleHoles(-1)}>
 							<b>&lt;</b>
 						</Button>

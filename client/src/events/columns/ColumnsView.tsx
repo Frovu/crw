@@ -32,9 +32,7 @@ export function ColumnsView() {
 	if (drag) newOrder.splice(drag.pos, 0, newOrder.splice(newOrder.indexOf(drag.col), 1)[0]);
 	const sortedColumns = columns.slice(1).sort((a, b) => newOrder.indexOf(a.sql_name) - newOrder.indexOf(b.sql_name));
 
-	const filteredColumns = !search
-		? sortedColumns
-		: sortedColumns.filter((col) => col.name.toLowerCase().includes(search.toLowerCase()));
+	const filteredColumns = !search ? sortedColumns : sortedColumns.filter((col) => col.name.toLowerCase().includes(search.toLowerCase()));
 
 	const focusedColumn = filteredColumns.find((col) => col.sql_name === focusColumn?.sql_name);
 
@@ -144,8 +142,7 @@ export function ColumnsView() {
 									if ((e.shiftKey || e.ctrlKey) && e.buttons === 1) return enableColumn(sql_name, bulkAction);
 									setDragging((dr) => dr && { ...dr, pos: newOrder.indexOf(sql_name) });
 
-									if (!focusStick && !isDirty())
-										setCol('focusColumn', { sql_name, name, description, ...column });
+									if (!focusStick && !isDirty()) setCol('focusColumn', { sql_name, name, description, ...column });
 								}}
 								onMouseDown={(e) => {
 									setCol('focusColumn', { sql_name, name, description, ...column });
@@ -164,23 +161,16 @@ export function ColumnsView() {
 								onMouseUp={(e) => {
 									e.stopPropagation();
 									if (!drag || Math.abs(e.clientY - drag.y) < 4) {
-										if (e.button === 0 && !e.shiftKey && !e.ctrlKey)
-											enableColumn(sql_name, !shownColumns[sql_name]);
+										if (e.button === 0 && !e.shiftKey && !e.ctrlKey) enableColumn(sql_name, !shownColumns[sql_name]);
 									} else {
-										set(
-											'shownColumns',
-											Object.fromEntries(newOrder.map((col) => [col, shownColumns[col]])),
-										);
+										set('shownColumns', Object.fromEntries(newOrder.map((col) => [col, shownColumns[col]])));
 									}
 									setDragging(null);
 								}}
 							>
 								<Button
 									title={description ?? ''}
-									className={cn(
-										'flex gap-2 items-center text-left',
-										sql_name === focusColumn?.sql_name && 'text-active',
-									)}
+									className={cn('flex gap-2 items-center text-left', sql_name === focusColumn?.sql_name && 'text-active')}
 									onClick={(e) => {
 										if (e.pageX === 0 && e.pageY === 0) {
 											setCol('focusColumn', { sql_name, name, description, ...column });
@@ -189,29 +179,26 @@ export function ColumnsView() {
 										}
 									}}
 								>
-									{shownColumns[sql_name] ? (
-										<Check strokeWidth={4} size={16} />
-									) : (
-										<Circle className="text-dark/50" size={16} />
-									)}
+									{shownColumns[sql_name] ? <Check strokeWidth={4} size={16} /> : <Circle className="text-dark/50" size={16} />}
 									{name}
 								</Button>
 								{column.type === 'computed' && column.is_own && (
 									<CloseButton
 										onMouseDown={(e) => e.stopPropagation()}
 										onMouseUp={(e) => e.stopPropagation()}
-										onClick={(e) => {
+										onClick={() => {
 											const dependencies = samples?.filter((smpl) =>
 												smpl.filters?.find(({ column: col }) => col === sql_name),
 											);
+											const del = () => deleteColumn(column.id);
 											if (dependencies && dependencies.length > 0) {
 												withConfirmation(
 													'Delete depended column?',
 													`Following samples depend on it: ${dependencies.map((s) => s.name).join(', ')}`,
-													() => deleteColumn(column.id),
+													del,
 												);
-											} else {
-												deleteColumn(column.id);
+											} else if (column.is_public) {
+												withConfirmation('Delete public column?', '', del);
 											}
 										}}
 									/>
