@@ -45,7 +45,7 @@ function PanelWrapper<T>({ panel }: { panel: EventsPanel<T> }) {
 	);
 }
 
-function MenuWrapper<T>({ panel, params, set, setParams, Checkbox }: { panel: EventsPanel<T> } & ContextMenuProps<any>) {
+function MenuWrapper<T>({ nodeId, panel, params, set, setParams, Checkbox }: { panel: EventsPanel<T> } & ContextMenuProps<any>) {
 	const { resetLayout } = useLayoutsStore();
 	const details = (useContextMenuStore((state) => state.menu?.detail) as LayoutsMenuDetails | null) ?? null;
 	const { realtimeWindow, set: setSetting } = useCrowSettings();
@@ -70,7 +70,7 @@ function MenuWrapper<T>({ panel, params, set, setParams, Checkbox }: { panel: Ev
 				<EventsCheckbox label="legend" k="showLegend" />
 			</div>
 			{Menu && <div className="separator" />}
-			{Menu && <Menu {...{ params, set, setParams, Checkbox }} />}
+			{Menu && <Menu {...{ nodeId, params, set, setParams, Checkbox }} />}
 			{isPlot && (
 				<>
 					<div className="separator" />
