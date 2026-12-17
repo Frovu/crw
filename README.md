@@ -9,5 +9,5 @@ Developed and used at IZMIRAN
 ## FEID
 
 - Autolink
-- New sun images
-- Multiple variation (+ display multiple samples on one corr)
+- Logs panel
+- Fallback sun source

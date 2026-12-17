@@ -156,20 +156,21 @@ export function Panel() {
 		}
 
 		ctx.font = font(12);
-		for (const { label, time, important } of relEvents.cmes) {
+		for (const { label, time, important } of showCmes ? relEvents.cmes : []) {
 			ctx.fillStyle = color(label === 'E' ? 'green' : important ? 'white' : 'text');
 			const x0 = x(time.getTime() / 1e3);
 			const tw = ctx.measureText(label).width;
 			ctx.fillText(label, x0 - tw / 2, 1);
 		}
 
-		for (const { label, time, important } of relEvents.flares) {
+		for (const { label, time, important } of showFlares ? relEvents.flares : []) {
 			const x0 = x(time.getTime() / 1e3);
 			const tw = ctx.measureText(label).width;
+			const y = showCmes ? 12 : 1;
 			ctx.fillStyle = color('bg');
-			ctx.fillRect(x0 - tw / 2 - 4, 12, tw, 12);
+			ctx.fillRect(x0 - tw / 2 - 4, y, tw, 12);
 			ctx.fillStyle = color(important ? 'white' : 'text');
-			ctx.fillText(label, x0 - tw / 2, 12);
+			ctx.fillText(label, x0 - tw / 2, y);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [
@@ -203,8 +204,7 @@ export function Panel() {
 					const start = Math.min(userCursor.drag, time);
 					const end = Math.max(userCursor.drag, time);
 					if (end - start < 3600 * 3) {
-						if (!view || time < view.start || view.end < time)
-							setUserView({ start: time - 3 * 3600, end: time + 3 * 3600 });
+						if (!view || time < view.start || view.end < time) setUserView({ start: time - 3 * 3600, end: time + 3 * 3600 });
 						else setSolarCursor(time);
 					} else {
 						setUserView({ start, end });
@@ -227,19 +227,13 @@ export function Panel() {
 					<div
 						className="bg-active/30 top-0 absolute"
 						style={{
-							left: Math.round(
-								((Math.min(userCursor.time, userCursor.drag) - start) / (end - start)) * size.width,
-							),
+							left: Math.round(((Math.min(userCursor.time, userCursor.drag) - start) / (end - start)) * size.width),
 							width: Math.round((Math.abs(userCursor.time - userCursor.drag) / (end - start)) * size.width),
 							height: size.height - footerH - controlsH,
 						}}
 					/>
 				)}
-				<div
-					ref={cursorRef}
-					className="bg-white top-0 w-[1px] absolute"
-					style={{ left: -1, height: size.height - footerH - controlsH }}
-				/>
+				<div ref={cursorRef} className="bg-white top-0 w-[1px] absolute" style={{ left: -1, height: size.height - footerH - controlsH }} />
 			</div>
 			<div className="flex items-center h-[24px] border bt-1 text-sm">
 				<div ref={cursorTextRef} className="text-dark px-1 text-xs w-32" />

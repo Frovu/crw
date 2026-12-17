@@ -108,52 +108,62 @@ const feidDefaultLayouts: LayoutPreset = {
 			tree: {
 				root: {
 					split: 'row',
-					ratio: 0.6,
+					ratio: 0.67,
 					children: ['column0', 'column1'],
 				},
 				sources0: {
 					split: 'row',
-					ratio: 0.5,
+					ratio: 0.44,
 					children: ['insertCtr', 'cmes'],
+				},
+				column01top1: {
+					split: 'row',
+					ratio: 0.754,
+					children: ['sources0', 'flares'],
+				},
+				column01top0: {
+					split: 'row',
+					ratio: 0.55,
+					children: ['mainTable', 'swpc'],
 				},
 				column01top: {
 					split: 'column',
-					ratio: 0.5,
+					ratio: 0.3,
 					children: ['column01top0', 'column01top1'],
 				},
 				column01bottom: {
-					split: 'row',
+					split: 'column',
 					ratio: 0.7,
 					children: ['eruptions', 'icmes'],
 				},
 				column0: {
 					split: 'row',
-					ratio: 0.6,
+					ratio: 0.48,
 					children: ['column01', 'columnPlots'],
 				},
 				column1: {
 					split: 'column',
-					ratio: 0.43,
-					children: ['sdoSquare', 'sunParams'],
+					ratio: 0.68,
+					children: ['sunView', 'underSun'],
 				},
-				sdoSquare: {
+				underSun: {
+					split: 'column',
+					ratio: 0.3,
+					children: ['sunTimeline', 'chsRow'],
+				},
+				chsRow: {
 					split: 'row',
+					ratio: 0.4,
+					children: ['chsLeft', 'chsRight'],
+				},
+				chsRight: {
+					split: 'column',
 					ratio: 0.5,
-					children: ['sdo0', 'sdo1'],
-				},
-				sunParams: {
-					split: 'column',
-					ratio: 0.4,
-					children: ['sunParams0', 'sunParamsBottom'],
-				},
-				sunParamsBottom: {
-					split: 'column',
-					ratio: 0.4,
-					children: ['sunParams1', 'sunParams2'],
+					children: ['chsRightTop', 'chsRightBottom'],
 				},
 				column01: {
 					split: 'column',
-					ratio: 0.8,
+					ratio: 0.68,
 					children: ['column01top', 'column01bottom'],
 				},
 				columnPlots: {
@@ -176,26 +186,6 @@ const feidDefaultLayouts: LayoutPreset = {
 					ratio: 0.5,
 					children: ['plot2', 'plot3'],
 				},
-				column01top1: {
-					split: 'row',
-					ratio: 0.7,
-					children: ['sources0', 'flares'],
-				},
-				column01top0: {
-					split: 'row',
-					ratio: 0.5,
-					children: ['mainTable', 'chSquare'],
-				},
-				chSquare: {
-					split: 'column',
-					ratio: 0.2,
-					children: ['chTop', 'chBottom'],
-				},
-				chBottom: {
-					split: 'row',
-					ratio: 0.44,
-					children: ['chLeft', 'chRight'],
-				},
 			},
 			items: {
 				sdo0: {
@@ -207,20 +197,20 @@ const feidDefaultLayouts: LayoutPreset = {
 					src: 'LASCO C2',
 					slave: true,
 				},
-				sunParams0: {
-					type: 'Particles',
-					showMetaInfo: true,
-					showTimeAxis: false,
-					showMetaLabels: true,
-					showParticles: ['p2', 'p3', 'p5', 'p7'],
-					solarTime: true,
+				sunView: {
+					type: 'Sun View',
 				},
-				sunParams1: {
-					type: 'CME Height',
+				sunTimeline: {
+					type: 'Solar Timeline',
 				},
-				sunParams2: {
-					type: 'X-Rays',
-					showShortXrays: true,
+				chsLeft: {
+					type: 'Holes Src Table',
+				},
+				chsRightTop: {
+					type: 'Solen Holes',
+				},
+				chsRightBottom: {
+					type: 'Chimera Holes',
 				},
 				plot0: {
 					type: 'SW Plasma',
@@ -231,6 +221,13 @@ const feidDefaultLayouts: LayoutPreset = {
 					type: 'SW Types',
 					showMetaLabels: false,
 					showTimeAxis: false,
+				},
+				plot2: {
+					type: 'IMF + Speed',
+				},
+				plot3: {
+					type: 'Cosmic Rays',
+					showAxyVector: true,
 				},
 				plot4: {
 					type: 'Geomagn',
@@ -251,28 +248,13 @@ const feidDefaultLayouts: LayoutPreset = {
 				},
 				mainTable: {
 					type: 'FEID Table',
+					showAverages: false,
+				},
+				swpc: {
+					type: 'SWPC Hint',
 				},
 				flares: {
 					type: 'Flares Table',
-				},
-				chTop: {
-					type: 'Holes Src Table',
-				},
-				chLeft: {
-					type: 'Solen Holes',
-				},
-				chRight: {
-					type: 'Chimera Holes',
-					frameTime: 400,
-					slowFrameTime: 300,
-					holesAnimation: true,
-				},
-				plot2: {
-					type: 'IMF + Speed',
-				},
-				plot3: {
-					type: 'Cosmic Rays',
-					showAxyVector: true,
 				},
 			},
 		},
